@@ -1,14 +1,15 @@
 # cmux-agent-sidebar design
 
 createdAt: 2026-11-13 23:05 EST
-lastUpdated: 2026-11-21 22:30 EST
+lastUpdated: 2026-12-03 13:25 EST
 
 ## Intent
 
 A cmux custom sidebar, used as the left pane in place of the workspace list,
 that shows where each coding agent (Claude Code, Codex) is running and whether
-it is running, waiting on you, or done. It must add no hooks and no background
-scripts, so it adds no new code to every agent turn.
+it is running, waiting on you, or done. The sidebars add no hooks and no
+background scripts, so they add no new code to every agent turn. One opt-in
+Claude Code Stop hook is the exception ([Full replies](#full-replies)).
 
 ## Goals
 
@@ -31,8 +32,9 @@ scripts, so it adds no new code to every agent turn.
 
 ## Anti-goals
 
-- Anything that needs `~/.claude/settings.json` hooks, launchd jobs or a
-  helper script outside the sidebar file.
+- A sidebar that needs `~/.claude/settings.json` hooks, launchd jobs or a
+  helper script outside the sidebar files. The Stop hook is opt-in, and the
+  sidebars work without it.
 - In-sidebar text fields or extra cmux commands for renaming. Renames use
   cmux's own tab rename.
 
@@ -46,7 +48,8 @@ scripts, so it adds no new code to every agent turn.
    repo/worktree, so most of it would be rewritten anyway.
 
 Placement: the left pane (chosen) or a right-sidebar panel, which has a
-`rightMaxWidth` cap. The user chose the left pane.
+`rightMaxWidth` cap. The user chose the left pane. The questions panel, a
+second sidebar, goes in the right sidebar.
 
 ## How it works
 
@@ -159,7 +162,8 @@ An agent that ends its turn on a question is `idle` to cmux. The sidebar shows
 it as `needs_input` instead, and counts it as waiting. Its time still reads
 `12m ago`: how long since it asked.
 
-- The text comes from `workspace.latestMessage`, read but never shown.
+- The text comes from `workspace.latestMessage`, or the workspace description
+  when the Stop hook wrote it ([Full replies](#full-replies)).
 - cmux records an agent's reply as the last message only in iMessage mode
   (`app.iMessageMode`, off by default). With it off, `latestMessage` is the
   user's last prompt, and the checks below run on that instead. The README
@@ -198,7 +202,8 @@ For a reply short enough to arrive whole, it then reads back from the end:
   is well under both; they hold the render budget if cmux passes more.
 - A closing offer such as "Want me to also do X?" counts. It is a decision
   waiting on you.
-- A long reply with no marker is missed, whatever it ends on.
+- Without the Stop hook, a long reply with no marker is missed, whatever it
+  ends on.
 - A short ask with no question mark, such as "say so and I'll do it", is
   missed.
 - The marker depends on the agent following its instructions.
@@ -220,6 +225,71 @@ alone marks the selected card. That is intended: on a Base background the
 fill shows again. Inside it, the
 agent whose terminal has focus gets a faint fill. Group rows show the key, label
 and a `✱` when dirty. At most 200 rows, then "+N more".
+
+### Questions panel
+
+`sidebars/questions.js` is a second sidebar, meant for the right sidebar
+(`cmux right-sidebar set custom questions`). It lists every agent waiting on
+you, so you don't scan the agents sidebar for orange dots.
+
+- `buildQuestions` returns one row per waiting agent, keyed
+  `q:<workspace>:<agent>`.
+- The agent `askingAgentId` picks gets a row. `questionText` picks its
+  question from `lastReply`:
+
+  | Reply | Card shows |
+  | --- | --- |
+  | Starts with `Needs you:` | That line, without the marker |
+  | A line in the last 40 ends in `?` | The last such line through the end, so options come along |
+  | Otherwise, a score under 7 | The last 3 lines |
+
+  Confidence lines are dropped and whitespace inside a line collapses. cmux
+  collapses `latestMessage` to one line, so without the hook the card shows
+  that line, as before.
+- An agent cmux reports as `needs_input` gets a row too. cmux gives no text
+  for a permission prompt or question dialog, so the row says "Waiting in its
+  terminal". The workspace's last message predates the prompt, so it isn't
+  shown.
+- An agent is `idle` or `needs_input`, never both, so it gets one row.
+- Rows sort oldest first by `sinceEpoch`, else `lastActivityAt`, then by key.
+  It works as a queue. A new question lands at the bottom and moves no other
+  row.
+- A card shows the kind symbol, title (the agent row's rule), age, `⌘N`,
+  workspace title, and the question wrapped to 8 lines. A click selects the
+  workspace and focuses the agent's terminal.
+- At most 200 rows. The header shows the count in Peach.
+- Sidebars can't import each other, so `questions.js` copies the question
+  rules, `lastReply`, `agentTitle`, the kind symbols, `fmtAgo`, `focusAgent` and the style
+  constants from `agents.js`. `tests/questions.test.mjs` fails when a copy
+  drifts.
+
+### Full replies
+
+cmux passes a sidebar only the first 240 characters of the last message, but
+the workspace description whole (checked up to 2,860 characters with
+newlines). The opt-in Stop hook, `hooks/questions-stop.mjs`, uses the
+description to carry the whole reply.
+
+- Claude Code gives a Stop hook `last_assistant_message`. The hook writes it
+  with `cmux workspace-action --action set-description` for
+  `CMUX_WORKSPACE_ID`, with no shell.
+- A reply over 4,600 characters keeps its first 600 and last 4,000. 4,000 is
+  `QUESTION_TAIL_CHARS`, the most the question rules read.
+- The hook writes on every stop and never clears the description.
+- It exits 0 on every path, so bad input or a failed cmux call never shows
+  a hook error in Claude.
+- `lastReply` returns the description in place of `latestMessage` when the
+  description starts like it. Both are whitespace collapsed, and the
+  description must start with the first 100 characters of `latestMessage`.
+  100 is under cmux's 240-character cut, so cmux's `...` never takes part.
+- A description that fails the match is ignored: one you set, one from before
+  your last prompt, or one from a turn you interrupted. The Stop hook doesn't
+  fire on an interrupt.
+- `askingAgentId` reads `lastReply` in both sidebars, so the agents sidebar
+  turns orange on the same replies the panel lists.
+- The costs: the hook overwrites a description you set by hand. If the hook
+  fails to write, a new reply that starts with the same 100 characters as the
+  previous one shows the previous reply.
 
 ## Left to the builder
 
