@@ -1,15 +1,11 @@
-// Claude Code Stop hook: copies the reply that ended the turn into the cmux
-// workspace description. cmux passes sidebars only the first 240 characters
-// of the last message, but the whole description, so the sidebars can read a
-// question at the end of a long reply. See "Full questions" in the README.
-//
-// A Stop hook that exits 2 keeps Claude from stopping, so every path exits 0.
+// cmux passes sidebars only the first 240 characters of the last message, but
+// the whole description, so the sidebars can read a question at the end of a
+// long reply.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 const WHOLE_CHARS = 4600;
 const HEAD_CHARS = 600;
-// QUESTION_TAIL_CHARS in the sidebars: they read no further back than this.
 const TAIL_CHARS = 4000;
 
 function fit(reply) {

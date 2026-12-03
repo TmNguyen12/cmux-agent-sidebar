@@ -49,10 +49,6 @@ function asksQuestion(message) {
   return false;
 }
 
-// The opt-in Stop hook (hooks/questions-stop.mjs) copies the whole reply into
-// the workspace description. It counts as the reply only while it starts like
-// the last message, so a description you set, or one left by an earlier or
-// interrupted turn, is ignored.
 const REPLY_MATCH_CHARS = 100;
 
 function lastReply(w) {
@@ -105,8 +101,6 @@ function agentTitle(agent, tab, dir) {
 // so it is not shown for these.
 const NATIVE_QUESTION = "Waiting in its terminal";
 
-// A marked reply shows its marker line. Otherwise the card shows the last
-// question through the end, so the options under it come along.
 function questionText(reply) {
   const text = String(reply ?? "");
   const flat = (l) => l.replace(/\s+/g, " ").trim();

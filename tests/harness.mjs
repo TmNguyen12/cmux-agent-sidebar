@@ -90,7 +90,6 @@ export const preview = (message) => {
   return flat.length > 240 ? flat.slice(0, 240) + "..." : flat;
 };
 
-// A reply longer than cmux's cut that ends on a question above its options.
 export const LONG_ASK = [
   "## What changed",
   ...Array.from({ length: 12 }, (_, i) => `- Step ${i + 1} of the migration now runs in its own transaction.`),

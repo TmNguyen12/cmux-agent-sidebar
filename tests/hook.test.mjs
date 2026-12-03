@@ -8,8 +8,6 @@ import { fileURLToPath } from "node:url";
 
 const HOOK = fileURLToPath(new URL("../hooks/questions-stop.mjs", import.meta.url));
 
-// A throwaway PATH whose `cmux` records each call's arguments and exits with
-// `cmuxExit`. Each run gets the hook's stdin and only the env it is handed.
 function sandbox({ cmuxExit = 0 } = {}) {
   const root = mkdtempSync(join(tmpdir(), "agents-hook-"));
   const bin = join(root, "bin");
