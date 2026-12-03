@@ -1,7 +1,7 @@
 # cmux-agent-sidebar design
 
 createdAt: 2026-11-13 23:05 EST
-lastUpdated: 2026-11-21 22:30 EST
+lastUpdated: 2026-12-03 16:57 EST
 
 ## Intent
 
@@ -149,9 +149,13 @@ columns line up. Clicking it selects that workspace.
 | `needs_input` | ● | Mocha Peach |
 | `working` | ● | Mocha Blue |
 | `idle` | ● | Mocha Green |
+| `idle`, tab read (`seen`) | ● | Mocha Green at 40% |
 | `ended` | ○ | Mocha Overlay0; hidden 15 min after last activity |
 
 Every status is a dot, told apart by color. This is a personal tool and the user chose color only.
+
+- `seen` comes from the agent tab's `hasUnread`. cmux sets it when an agent finishes and clears it when you open that tab.
+- A tab without the flag stays `idle`, and a question still shows `needs_input`.
 
 ### Questions
 
