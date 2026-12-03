@@ -72,7 +72,7 @@ There are two sidebars, `sidebars/agents.js` and `sidebars/questions.js`. Each i
 - **Reads** the hook input on stdin, for `last_assistant_message`, and `CMUX_WORKSPACE_ID`. Outside a cmux terminal it does nothing.
 - **Runs one command:** `cmux workspace-action --action set-description` for its own workspace, with the reply as one argument and no shell.
 - **Stores nothing else.** No network and no files. The reply lives only in cmux's workspace description.
-- **Can't block Claude.** It exits 0 on every path, including bad input and a failed cmux call.
+- **Can't block Claude or show it an error.** It exits 0 on every path, including bad input and a failed cmux call.
 - `tests/hook.test.mjs` runs it with a stub cmux and checks each of these paths.
 
 ## Decisions

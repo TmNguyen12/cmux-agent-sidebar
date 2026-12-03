@@ -276,8 +276,8 @@ description to carry the whole reply.
 - A reply over 4,600 characters keeps its first 600 and last 4,000. 4,000 is
   `QUESTION_TAIL_CHARS`, the most the question rules read.
 - The hook writes on every stop and never clears the description.
-- It exits 0 on every path. A Stop hook that exits 2 keeps Claude from
-  stopping.
+- It exits 0 on every path, so bad input or a failed cmux call never shows
+  a hook error in Claude.
 - `lastReply` returns the description in place of `latestMessage` when the
   description starts like it. Both are whitespace collapsed, and the
   description must start with the first 100 characters of `latestMessage`.
