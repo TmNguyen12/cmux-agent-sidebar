@@ -18,6 +18,7 @@ test("statusMeta shows an unknown status as a gray ring with its name", () => {
 test("statusMeta marks done with a green dot", () => {
   assert.equal(sb.statusMeta("idle").mark, "●");
   assert.equal(sb.statusMeta("idle").color, "#a6e3a1");
+  assert.equal(sb.statusMeta("seen").color, "#a6e3a166");
   assert.equal(sb.statusMeta("working").color, "#89b4fa");
   assert.equal(sb.statusMeta("needs_input").color, "#fab387");
 });
@@ -773,6 +774,22 @@ test("an idle agent stays done when the last message asks nothing or is missing"
   assert.equal(group(r, "a:w1:a1").status, "idle");
   assert.equal(group(r, "a:w2:b1").status, "idle");
   assert.equal(group(r, "g:/r/a").waiting, 0);
+});
+
+test("a done agent dims once its tab is read, and a question still wins", () => {
+  const tabs = [{ id: "p1", hasUnread: true }, { id: "p2", hasUnread: false }, { id: "p3" }];
+  const r = rows([
+    ws("w1", {
+      directory: "/r/a", tabs,
+      agents: ["p1", "p2", "p3", "none"].map((p) => agent(p, "idle", { panelId: p })),
+    }),
+    ws("w2", { directory: "/r/b", tabs, latestMessage: "Should I push?", agents: [agent("ask", "idle", { panelId: "p2" })] }),
+  ]);
+  assert.equal(group(r, "a:w1:p1").status, "idle");
+  assert.equal(group(r, "a:w1:p2").status, "seen");
+  assert.equal(group(r, "a:w1:p3").status, "idle");
+  assert.equal(group(r, "a:w1:none").status, "idle");
+  assert.equal(group(r, "a:w2:ask").status, "needs_input");
 });
 
 test("a question belongs to the workspace's most recently active agent only", () => {

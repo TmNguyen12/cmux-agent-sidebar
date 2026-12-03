@@ -28,7 +28,7 @@ test("fmtAgo uses the largest whole unit", () => {
 const fixture = [
   ws("w1", {
     directory: "/r/worktrees/app/main", branch: "main", selected: true,
-    tabs: [{ id: "p1", title: "api server" }],
+    tabs: [{ id: "p1", title: "api server" }, { id: "p3", hasUnread: false }],
     agents: [
       agent("a1", "working", {
         sinceEpoch: 900, surfaceId: "s1", panelId: "p1",
@@ -38,7 +38,7 @@ const fixture = [
         ],
       }),
       agent("a2", "needs_input", { surfaceId: "s2" }),
-      agent("a3", "idle"),
+      agent("a3", "idle", { panelId: "p3" }),
       agent("a4", "ended", { lastActivityAt: 990 }),
     ],
   }),

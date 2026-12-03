@@ -19,11 +19,12 @@ const ENDED_VISIBLE_SECS = 15 * 60;
 const MAX_ROWS = 200;
 
 // Every status is a dot; color alone tells them apart. Catppuccin Mocha:
-// Peach, Blue, Green, Overlay0.
+// Peach, Blue, Green, Green 40%, Overlay0.
 const STATUS = {
   needs_input: { mark: "●", label: "waiting on you", color: "#fab387" },
   working: { mark: "●", label: "running", color: "#89b4fa" },
   idle: { mark: "●", label: "done", color: "#a6e3a1" },
+  seen: { mark: "●", label: "done, seen", color: "#a6e3a166" },
   ended: { mark: "○", label: "ended", color: "#6c7086" },
 };
 
@@ -264,7 +265,9 @@ function buildRows(workspaces, epoch) {
       const dir = worktreeRoot(normPath(a.directory)) ?? wsDir;
       const entry = {
         wsId: w.id, agent: a, title: agentTitle(a, tab, dir), order, tabIndex,
-        status: a.id === asking ? "needs_input" : a.status,
+        // cmux clears a tab's unread flag once you open it.
+        status: a.id === asking ? "needs_input"
+          : a.status === "idle" && tab?.hasUnread === false ? "seen" : a.status,
         focused: w.selected === true && tab?.focused === true,
         // ⌃1…⌃9 pick a tab after ⌘N picks the workspace. The sidebar data has
         // no split panes, so this assumes the workspace has none. A lone tab
