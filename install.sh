@@ -1,8 +1,4 @@
 #!/bin/bash
-# install.sh — copy the agents and questions sidebars into cmux's sidebar folder
-# and validate them. Writes ~/.config/cmux/sidebars/{agents,questions}.js,
-# backing up a different existing copy first and refusing to replace a
-# symlink. No hooks, no launchd jobs, no network. Re-run to update.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,8 +8,6 @@ names=(agents questions)
 command -v cmux >/dev/null 2>&1 || { echo "cmux is not on PATH; install cmux first" >&2; exit 1; }
 
 mkdir -p "$dest_dir"
-# A symlink here is usually a dotfiles manager's. Replacing it would silently
-# break that link, so stop before writing anything and let the owner decide.
 for name in "${names[@]}"; do
   dest="$dest_dir/$name.js"
   if [ -L "$dest" ]; then

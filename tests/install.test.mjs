@@ -93,8 +93,6 @@ test("install refuses to run without cmux on PATH", () => {
   }
 });
 
-// questions.js is the second file installed, so the refusal must come before
-// agents.js is written.
 test("install refuses to replace a symlinked questions.js, writes nothing and leaves its target alone", () => {
   const s = sandbox();
   try {

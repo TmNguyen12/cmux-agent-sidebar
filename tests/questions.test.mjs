@@ -6,9 +6,6 @@ import { loadSidebar, ws, agent } from "./harness.mjs";
 
 const sb = loadSidebar({ file: "questions.js" });
 
-// An agent asking in its message, two cmux reports as needs_input (one whose
-// workspace message also asks, one past ⌘9), and a workspace whose latest
-// agent ended on a marker beside a working one.
 const fixture = [
   ws("w1", {
     title: "api", directory: "/r/api", latestMessage: "**Needs you:** pick\n  Postgres   or SQLite?",
@@ -76,8 +73,6 @@ test("tapping a question selects its workspace and focuses the agent's terminal"
   ]);
 });
 
-// Sidebars can't share modules, so questions.js copies these from agents.js.
-// Each is an expression in questions.js and its counterpart in agents.js.
 const SAME = [
   "MAX_ROWS", "QUESTION_PROSE_LINES", "QUESTION_MAX_LINES", "QUESTION_TAIL_CHARS", "ENDS_IN_QUESTION",
   "LIST_ITEM", "CONFIDENCE", "CONFIDENCE_ASKS_BELOW", "ASK_MARKER", "TRAILING_MARKDOWN", "asksQuestion",
@@ -88,7 +83,6 @@ const COPIES = [...SAME.map((e) => [e, e]), ["WAITING_COLOR", "STATUS.needs_inpu
 
 test("questions.js copies of agents.js code match the originals", () => {
   const agents = loadSidebar();
-  // A function compares by its source, an object by its JSON.
   const show = (v) => (v && typeof v === "object" && !types.isRegExp(v) ? JSON.stringify(v) : String(v));
   for (const [mine, theirs] of COPIES) {
     assert.equal(show(vm.runInContext(mine, sb)), show(vm.runInContext(theirs, agents)), `${mine} drifted from agents.js`);

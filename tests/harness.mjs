@@ -1,6 +1,5 @@
-// Loads a sidebar file (sidebars/agents.js unless `file` names another) the way
-// cmux does (one script, no modules) inside a node:vm context with the cmux
-// runtime globals stubbed. Top-level `function`
+// Loads a sidebar file the way cmux does (one script, no modules) inside a
+// node:vm context with the cmux runtime globals stubbed. Top-level `function`
 // declarations become context properties, so tests call the model directly.
 //
 // The view stubs evaluate every binding they are handed (functions, also inside

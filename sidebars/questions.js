@@ -1,14 +1,3 @@
-// questions: every coding agent waiting on you, with its question, oldest
-// first. Meant as a right-sidebar panel beside the agents sidebar.
-//
-// Reads only cmux's own sidebar data (data.workspaces, data.clock), like
-// agents.js. See docs/design.md and SECURITY.md.
-//
-//   cp sidebars/questions.js ~/.config/cmux/sidebars/questions.js
-//   cmux right-sidebar set custom questions
-
-// ── model ────────────────────────────────────────────────────────────────────
-// Pure functions over data.workspaces(); tests/questions.test.mjs covers them.
 // Sidebars can't share modules, so everything from MAX_ROWS to agentTitle is
 // copied from agents.js, and tests/questions.test.mjs fails when a copy drifts.
 
@@ -104,13 +93,10 @@ function agentTitle(agent, tab, dir) {
 // so it is not shown for these.
 const NATIVE_QUESTION = "Waiting in its terminal";
 
-// The marker and the markdown closing it go; the rest reads as one paragraph.
 function questionText(message) {
   return String(message ?? "").replace(ASK_MARKER, "").replace(/^[*_`]+/, "").replace(/\s+/g, " ").trim();
 }
 
-// Flat, keyed list, one row per agent waiting on you. Oldest first, like a
-// queue, so a new question never moves the rows above it.
 function buildQuestions(workspaces) {
   const out = [];
   workspaces.forEach((w, position) => {
@@ -135,20 +121,12 @@ function buildQuestions(workspaces) {
   return out.slice(0, MAX_ROWS);
 }
 
-// ── view ─────────────────────────────────────────────────────────────────────
-// Styling and the tap follow agents.js; tests/questions.test.mjs checks the
-// copies.
-
-// Catppuccin Mocha (https://catppuccin.com/palette), the keys of agents.js's
-// table that this panel uses.
 const MOCHA = {
-  cardFill: "#11111bb3", // Crust 70%
-  hoverFill: "#11111b66", // Crust 40%
+  cardFill: "#11111bb3",
+  hoverFill: "#11111b66",
 };
-// Peach, agents.js's waiting dot.
 const WAITING_COLOR = "#fab387";
 const CARD_RADIUS = 6;
-// Every text size in the sidebar, so raising these scales it as a whole.
 const FONT = { xs: 12, sm: 13, md: 14, lg: 15 };
 
 function fmtAgo(secs) {
