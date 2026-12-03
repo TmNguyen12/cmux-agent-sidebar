@@ -1,5 +1,6 @@
-// Loads sidebars/agents.js the way cmux does (one script, no modules) inside a
-// node:vm context with the cmux runtime globals stubbed. Top-level `function`
+// Loads a sidebar file (sidebars/agents.js unless `file` names another) the way
+// cmux does (one script, no modules) inside a node:vm context with the cmux
+// runtime globals stubbed. Top-level `function`
 // declarations become context properties, so tests call the model directly.
 //
 // The view stubs evaluate every binding they are handed (functions, also inside
@@ -11,18 +12,14 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
-const SOURCE = readFileSync(
-  fileURLToPath(new URL("../sidebars/agents.js", import.meta.url)),
-  "utf8",
-);
-
 const VIEWS = [
   "VStack", "HStack", "ZStack", "LazyVStack", "Group", "Text", "Image",
   "Button", "Spacer", "Divider", "Circle", "Capsule", "Rectangle",
   "RoundedRectangle", "ProgressView",
 ];
 
-export function loadSidebar({ workspaces = [], epoch = 0, time = "00:00:00" } = {}) {
+export function loadSidebar({ file = "agents.js", workspaces = [], epoch = 0, time = "00:00:00" } = {}) {
+  const source = readFileSync(fileURLToPath(new URL("../sidebars/" + file, import.meta.url)), "utf8");
   const cmuxCalls = [];
   const taps = [];
   const HANDLERS = new Set(["onTap", "onTapGesture", "contextMenu"]);
@@ -74,7 +71,7 @@ export function loadSidebar({ workspaces = [], epoch = 0, time = "00:00:00" } = 
   }
 
   vm.createContext(ctx);
-  vm.runInContext(SOURCE, ctx, { filename: "agents.js" });
+  vm.runInContext(source, ctx, { filename: file });
   return ctx;
 }
 
