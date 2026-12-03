@@ -147,6 +147,7 @@ cmux right-sidebar set custom questions
 - An agent whose reply asks, by the rules in [Flag a question](#flag-a-question), shows its reply without the `Needs you:` marker.
 - An agent cmux itself reports as waiting, such as at a permission prompt, shows "Waiting in its terminal". cmux gives no text for these.
 - The question is a preview. cmux passes only the first 240 characters of a reply, so read the rest in the terminal.
+- cmux 0.65.2 shows no tab for a custom panel. After you click **Files** or another right-sidebar tab, run `cmux right-sidebar custom questions` to get back.
 
 Optional, Claude Code only. To answer several questions in one visit, **add to `~/.claude/CLAUDE.md`:**
 
