@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadSidebar, ws, agent } from "./harness.mjs";
+import { loadSidebar, ws, agent, preview, LONG_ASK } from "./harness.mjs";
 
 const EPOCH = 1000;
 const sb = loadSidebar();
@@ -753,6 +753,17 @@ test("a reply cut short by cmux shows as waiting only when it starts with the ma
   ]);
   assert.equal(group(r, "a:w1:a1").status, "needs_input");
   assert.equal(group(r, "a:w2:b1").status, "idle");
+});
+
+test("a long reply asks through the Stop hook's description only while it starts like the last message", () => {
+  const r = rows([
+    ws("w1", { directory: "/r/a", latestMessage: preview(LONG_ASK), description: LONG_ASK, agents: [agent("a1", "idle")] }),
+    ws("w2", { directory: "/r/b", latestMessage: preview(LONG_ASK), agents: [agent("b1", "idle")] }),
+    ws("w3", { directory: "/r/c", latestMessage: "Go with the first option.", description: LONG_ASK, agents: [agent("c1", "idle")] }),
+  ]);
+  assert.equal(group(r, "a:w1:a1").status, "needs_input");
+  assert.equal(group(r, "a:w2:b1").status, "idle");
+  assert.equal(group(r, "a:w3:c1").status, "idle");
 });
 
 test("an idle agent whose workspace's last message asks a question is waiting on you", () => {

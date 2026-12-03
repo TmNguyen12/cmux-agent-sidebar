@@ -76,6 +76,18 @@ function asksQuestion(message) {
   return false;
 }
 
+// The opt-in Stop hook (hooks/questions-stop.mjs) copies the whole reply into
+// the workspace description. It counts as the reply only while it starts like
+// the last message, so a description you set, or one left by an earlier or
+// interrupted turn, is ignored.
+const REPLY_MATCH_CHARS = 100;
+
+function lastReply(w) {
+  const flat = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+  const head = flat(w.latestMessage).slice(0, REPLY_MATCH_CHARS);
+  return head && flat(w.description).startsWith(head) ? w.description : w.latestMessage;
+}
+
 // cmux gives the last message per workspace, not per agent, so it is read as
 // the message of the workspace's most recently active agent. An older agent's
 // question is lost once another agent in that workspace speaks.
@@ -83,7 +95,7 @@ function askingAgentId(w) {
   const agents = w.agents ?? [];
   if (agents.length === 0) return undefined;
   const latest = agents.reduce((x, y) => ((y.lastActivityAt ?? 0) > (x.lastActivityAt ?? 0) ? y : x));
-  return latest.status === "idle" && asksQuestion(w.latestMessage) ? latest.id : undefined;
+  return latest.status === "idle" && asksQuestion(lastReply(w)) ? latest.id : undefined;
 }
 
 const KIND_SYMBOLS = { claude: "✻", codex: "◆" };

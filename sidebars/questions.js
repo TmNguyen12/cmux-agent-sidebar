@@ -49,6 +49,18 @@ function asksQuestion(message) {
   return false;
 }
 
+// The opt-in Stop hook (hooks/questions-stop.mjs) copies the whole reply into
+// the workspace description. It counts as the reply only while it starts like
+// the last message, so a description you set, or one left by an earlier or
+// interrupted turn, is ignored.
+const REPLY_MATCH_CHARS = 100;
+
+function lastReply(w) {
+  const flat = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+  const head = flat(w.latestMessage).slice(0, REPLY_MATCH_CHARS);
+  return head && flat(w.description).startsWith(head) ? w.description : w.latestMessage;
+}
+
 // cmux gives the last message per workspace, not per agent, so it is read as
 // the message of the workspace's most recently active agent. An older agent's
 // question is lost once another agent in that workspace speaks.
@@ -56,7 +68,7 @@ function askingAgentId(w) {
   const agents = w.agents ?? [];
   if (agents.length === 0) return undefined;
   const latest = agents.reduce((x, y) => ((y.lastActivityAt ?? 0) > (x.lastActivityAt ?? 0) ? y : x));
-  return latest.status === "idle" && asksQuestion(w.latestMessage) ? latest.id : undefined;
+  return latest.status === "idle" && asksQuestion(lastReply(w)) ? latest.id : undefined;
 }
 
 const KIND_SYMBOLS = { claude: "✻", codex: "◆" };
@@ -93,8 +105,20 @@ function agentTitle(agent, tab, dir) {
 // so it is not shown for these.
 const NATIVE_QUESTION = "Waiting in its terminal";
 
-function questionText(message) {
-  return String(message ?? "").replace(ASK_MARKER, "").replace(/^[*_`]+/, "").replace(/\s+/g, " ").trim();
+// A marked reply shows its marker line. Otherwise the card shows the last
+// question through the end, so the options under it come along.
+function questionText(reply) {
+  const text = String(reply ?? "");
+  const flat = (l) => l.replace(/\s+/g, " ").trim();
+  if (ASK_MARKER.test(text)) return flat(text.replace(ASK_MARKER, "").replace(/^[\s*_`]+/, "").split("\n")[0]);
+  const bare = (l) => {
+    const score = CONFIDENCE.exec(l);
+    return score ? l.slice(0, score.index).replace(TRAILING_MARKDOWN, "") : l;
+  };
+  const lines = text.slice(-QUESTION_TAIL_CHARS).split("\n").map(flat)
+    .filter((l) => l.length > 0).slice(-QUESTION_MAX_LINES).filter((l) => bare(l).length > 0);
+  const asked = lines.findLastIndex((l) => ENDS_IN_QUESTION.test(bare(l)));
+  return (asked >= 0 ? lines.slice(asked) : lines.slice(-QUESTION_PROSE_LINES)).join("\n");
 }
 
 function buildQuestions(workspaces) {
@@ -110,7 +134,7 @@ function buildQuestions(workspaces) {
         title: agentTitle(a, tab, a.directory ?? w.directory),
         workspace: w.title ?? "",
         shortcut: order < 9 ? "⌘" + (order + 1) : "",
-        question: a.id === asking ? questionText(w.latestMessage) : NATIVE_QUESTION,
+        question: a.id === asking ? questionText(lastReply(w)) : NATIVE_QUESTION,
         since: a.sinceEpoch ?? a.lastActivityAt,
         native: a.id !== asking,
       });
@@ -173,7 +197,7 @@ function questionCard(row) {
       Spacer(),
     ]),
     Text(() => row().question)
-      .font(FONT.sm).lineLimit(4).truncation("tail")
+      .font(FONT.sm).lineLimit(8).truncation("tail")
       .color(() => (row().native ? "tertiary" : "primary")),
   ])
     .padding(6)
