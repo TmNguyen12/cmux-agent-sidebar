@@ -9,6 +9,7 @@ A [cmux](https://github.com/manaflow-ai/cmux) sidebar that shows each coding age
 - An agent waiting on your answer shows orange, not green, when its reply starts with `Needs you:`. See [Flag a question](#flag-a-question).
 - A second workspace on a folder, such as a new plain shell, gets a shell row under the folder while it has no agents.
 - Click a row to switch to its workspace. Click an agent to jump to its terminal.
+- A second sidebar, the [Questions panel](#questions-panel), lists every agent waiting on you in cmux's right sidebar.
 - No hooks, background jobs or network access. See [SECURITY.md](SECURITY.md).
 
 ## Install
@@ -22,11 +23,11 @@ You need cmux with Custom Sidebars on (the default, under **Settings → Custom 
 cmux sidebar select agents
 ```
 
-Expect `1 valid, 0 invalid.` from the installer.
+The installer installs both sidebars. Expect `1 valid, 0 invalid.` once for each.
 
 | Result | What to do |
 |---|---|
-| `backed up your existing …` | Your old `agents.js` is saved next to it as `agents.js.bak.<time>`. |
+| `backed up your existing …` | Your old copy is saved next to it, such as `agents.js.bak.<time>`. |
 | `cmux is not on PATH` | Install cmux, open it once, then rerun. |
 | `invalid` | Stop and keep the output. |
 
@@ -131,6 +132,30 @@ cmux passes a sidebar only the first 240 characters of an agent's last message. 
 - A reply short enough to arrive whole also shows orange when it ends on a question mark.
 - Agents already running keep their old instructions until you restart them.
 
+## Questions panel
+
+A right-sidebar panel that lists every agent waiting on you, with its question. Use it beside the agents sidebar.
+
+```sh
+./install.sh
+cmux right-sidebar set custom questions
+```
+
+- One card per agent: `✻` or `◆`, title, how long it has waited, `⌘N` and workspace, then the question in up to 4 lines.
+- Oldest first, so a new question doesn't move the cards above it.
+- Click a card to jump to the agent's terminal.
+- An agent whose reply asks, by the rules in [Flag a question](#flag-a-question), shows its reply without the `Needs you:` marker.
+- An agent cmux itself reports as waiting, such as at a permission prompt, shows "Waiting in its terminal". cmux gives no text for these.
+- The question is a preview. cmux passes only the first 240 characters of a reply, so read the rest in the terminal.
+
+Optional, Claude Code only. To answer several questions in one visit, **add to `~/.claude/CLAUDE.md`:**
+
+```md
+- When you have more than one question for me, ask them all at once with AskUserQuestion (up to 4), not one per turn.
+```
+
+This is untested with cmux's `needs_input` status. If cmux doesn't report the AskUserQuestion dialog as waiting, no card shows for it.
+
 ## Tips
 
 - **Rename an agent:** press ⌘R in its tab, or `cmux rename-tab --surface <surface> "<name>"` (`cmux tree` lists surfaces). An untitled tab shows the agent's first prompt.
@@ -155,7 +180,7 @@ npm test
 ```
 
 - No dependencies. Node 22+ built-in test runner.
-- `tests/harness.mjs` loads `sidebars/agents.js` with cmux's API stubbed. The stubs can't prove the real render, so run `./install.sh` and look after a change.
+- `tests/harness.mjs` loads a sidebar file with cmux's API stubbed. The stubs can't prove the real render, so run `./install.sh` and look after a change.
 - Design and status colors: [docs/design.md](docs/design.md).
 
 ## License

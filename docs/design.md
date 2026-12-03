@@ -1,7 +1,7 @@
 # cmux-agent-sidebar design
 
 createdAt: 2026-11-13 23:05 EST
-lastUpdated: 2026-11-21 22:30 EST
+lastUpdated: 2026-12-03 11:09 EST
 
 ## Intent
 
@@ -32,7 +32,7 @@ scripts, so it adds no new code to every agent turn.
 ## Anti-goals
 
 - Anything that needs `~/.claude/settings.json` hooks, launchd jobs or a
-  helper script outside the sidebar file.
+  helper script outside the sidebar files.
 - In-sidebar text fields or extra cmux commands for renaming. Renames use
   cmux's own tab rename.
 
@@ -46,7 +46,8 @@ scripts, so it adds no new code to every agent turn.
    repo/worktree, so most of it would be rewritten anyway.
 
 Placement: the left pane (chosen) or a right-sidebar panel, which has a
-`rightMaxWidth` cap. The user chose the left pane.
+`rightMaxWidth` cap. The user chose the left pane. The questions panel, a
+second sidebar, goes in the right sidebar.
 
 ## How it works
 
@@ -220,6 +221,35 @@ alone marks the selected card. That is intended: on a Base background the
 fill shows again. Inside it, the
 agent whose terminal has focus gets a faint fill. Group rows show the key, label
 and a `✱` when dirty. At most 200 rows, then "+N more".
+
+### Questions panel
+
+`sidebars/questions.js` is a second sidebar, meant for the right sidebar
+(`cmux right-sidebar set custom questions`). It lists every agent waiting on
+you, so you don't scan the agents sidebar for orange dots.
+
+- `buildQuestions` returns one row per waiting agent, keyed
+  `q:<workspace>:<agent>`.
+- The agent `askingAgentId` picks gets a row. Its question is
+  `latestMessage` without the `Needs you:` marker, whitespace collapsed.
+- An agent cmux reports as `needs_input` gets a row too. cmux gives no text
+  for a permission prompt or question dialog, so the row says "Waiting in its
+  terminal". The workspace's last message predates the prompt, so it isn't
+  shown.
+- An agent is `idle` or `needs_input`, never both, so it gets one row.
+- Rows sort oldest first by `sinceEpoch`, else `lastActivityAt`, then by key.
+  It works as a queue. A new question lands at the bottom and moves no other
+  row.
+- A card shows the kind symbol, title (the agent row's rule), age, `⌘N`,
+  workspace title, and the question wrapped to 4 lines. A click selects the
+  workspace and focuses the agent's terminal.
+- At most 200 rows. The header shows the count in Peach.
+- The question is a plain string, so a future opt-in hook that supplies the
+  full text can fill it without changing the view.
+- Sidebars can't import each other, so `questions.js` copies the question
+  rules, `agentTitle`, the kind symbols, `fmtAgo`, `focusAgent` and the style
+  constants from `agents.js`. `tests/questions.test.mjs` fails when a copy
+  drifts.
 
 ## Left to the builder
 

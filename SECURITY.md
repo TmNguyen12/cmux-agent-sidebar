@@ -1,7 +1,7 @@
 # Security
 
 createdAt: 2026-11-13 23:55 EST
-lastUpdated: 2026-11-21 10:25 EST
+lastUpdated: 2026-12-03 11:09 EST
 
 This project exists partly for security reasons. It shows agent state in cmux without adding anything that runs on every agent turn. This page records what was considered and why the design is what it is.
 
@@ -34,30 +34,30 @@ This sidebar keeps the agent view and drops all four. Usage quotas are left to a
 - cmux exposes the result to sidebars as `workspaces[].agents[]`.
 - So this sidebar adds no new trust. If you use cmux, you already run that wrapper.
 
-## What the sidebar can do
+## What the sidebars can do
 
-The sidebar is one file, `sidebars/agents.js`, run by cmux's JavaScript sidebar runtime.
+There are two sidebars, `sidebars/agents.js` and `sidebars/questions.js`. Each is one file, run by cmux's JavaScript sidebar runtime. Everything below holds for both.
 
 - **Contained by cmux's JS runtime.** No filesystem, network, timers or child processes, and a watchdog stops runaway code. This is a JavaScript context inside the cmux app (in-process by default), not an OS sandbox.
 - **Receives** the full workspace object cmux passes to every sidebar, including prompts, last messages, transcript paths and PR links.
 - **Displays** workspace titles, folders, branches, dirty state, and each agent's kind, status, times, tab title or first prompt, and running subagent count.
-- **Reads the start of each workspace's last agent message**, as much as cmux passes, to tell whether it asks a question. The text only picks the dot's color; it is never shown, stored or passed to a cmux command.
-- **Actions:** only `workspace.select` and `surface.focus`, and only from a click on a row. `tests/view.test.mjs` checks that:
+- **Reads the start of each workspace's last agent message**, as much as cmux passes, to tell whether it asks a question. In `agents.js` the text only picks the dot's color. `questions.js` shows it as plain text. Neither stores it or passes it to a cmux command.
+- **Actions:** only `workspace.select` and `surface.focus`, and only from a click on a row. `tests/view.test.mjs` and `tests/questions.test.mjs` check that:
   - loading and rendering make no cmux calls;
   - every click handler calls only those two commands;
   - the source names no other cmux command and no `openURL`, `clipboard`, `TextField`, `fetch` or `log`.
 - **Clicks are bound to IDs.** A row's click uses the workspace or terminal ID, never a title, branch or prompt, so odd text can't redirect a click.
 - **No text fields and no clipboard.** It can't capture keystrokes or swap your clipboard.
-- **Capped lists.** At most 200 rows. cmux drops a render that goes over its budget and keeps the last one, which would freeze stale statuses on screen.
+- **Capped lists.** At most 200 rows each. cmux drops a render that goes over its budget and keeps the last one, which would freeze stale statuses on screen.
 
 ## What the installer does
 
-`install.sh` is about 30 lines. Read it before running it.
+`install.sh` is about 40 lines. Read it before running it.
 
-- Writes `~/.config/cmux/sidebars/agents.js`, creating the folder if needed.
-- Backs up a different existing `agents.js` first, as `agents.js.bak.<time>`.
-- Refuses to replace `agents.js` when it is a symlink, so a dotfiles manager's link isn't silently broken.
-- Runs exactly one cmux command: `cmux sidebar validate agents`.
+- Writes `~/.config/cmux/sidebars/agents.js` and `questions.js`, creating the folder if needed.
+- Backs up a different existing copy of either first, such as `agents.js.bak.<time>`.
+- Refuses to replace either file when it is a symlink, so a dotfiles manager's link isn't silently broken. It checks both before writing anything.
+- Runs exactly two cmux commands: `cmux sidebar validate agents` and `cmux sidebar validate questions`.
 - No `sudo`, no network, no changes to `~/.claude` or `~/.codex`.
 - `tests/install.test.mjs` runs it in a throwaway folder (home, working folder and temp) and fails on any other file, symlink or cmux command.
 
@@ -71,7 +71,7 @@ The sidebar is one file, `sidebars/agents.js`, run by cmux's JavaScript sidebar 
 ## Known exposure
 
 - **Titles render as plain text.** Branch names, folder names, tab titles and prompts go through cmux's `Text`. Checked by hand on cmux 0.65.2: a tab titled `**bold** [link](https://example.com)` showed literally, with no bold and no link.
-- **Prompts on screen.** An agent's title is its first prompt. It shows in the sidebar, so it is visible when you share your screen.
+- **Prompts on screen.** An agent's title is its first prompt. It shows in the sidebar, so it is visible when you share your screen. The questions panel also shows the start of an agent's last reply.
 - **cmux itself.** The wrapper and sidebar runtime are cmux's code, out of scope here. A bug in the runtime's sandbox would affect every custom sidebar.
 
 ## Development-time note
