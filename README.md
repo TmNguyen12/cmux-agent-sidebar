@@ -5,7 +5,7 @@ A [cmux](https://github.com/manaflow-ai/cmux) sidebar that shows each coding age
 <img src="assets/sidebar.png" alt="The agents sidebar: agents grouped under the acme-api and web-dashboard repos, one row per checkout, with plain folders under Folders" width="290">
 
 - One line per agent: status dot, `✻` Claude or `◆` Codex, title, time. `↳2` counts running subagents.
-- Dots: blue running, orange waiting on you, green done, gray ○ ended.
+- Dots: blue running, orange waiting on you, green done and not yet seen, dim green done and seen, gray ○ ended.
 - An agent waiting on your answer shows orange, not green, when its reply starts with `Needs you:`. See [Flag a question](#flag-a-question).
 - A second workspace on a folder, such as a new plain shell, gets a shell row under the folder while it has no agents.
 - Click a row to switch to its workspace. Click an agent to jump to its terminal.
@@ -30,7 +30,7 @@ Expect `1 valid, 0 invalid.` from the installer.
 | `cmux is not on PATH` | Install cmux, open it once, then rerun. |
 | `invalid` | Stop and keep the output. |
 
-To check it, start `claude` or `codex` in a cmux workspace and send a prompt. A blue ● appears under its folder and turns green when it finishes.
+To check it, start `claude` or `codex` in a cmux workspace and send a prompt. A blue ● appears under its folder and turns green when it finishes, then dims once you open its tab.
 
 To update, pull and rerun `./install.sh`. cmux reloads the file.
 
