@@ -7,14 +7,18 @@ names=(agents questions)
 
 command -v cmux >/dev/null 2>&1 || { echo "cmux is not on PATH; install cmux first" >&2; exit 1; }
 
+refuse_symlinked_destinations_before_writing_any() {
+  for name in "${names[@]}"; do
+    dest="$dest_dir/$name.js"
+    if [ -L "$dest" ]; then
+      echo "$dest is a symlink to $(readlink "$dest"); update that file, or remove the link and rerun" >&2
+      exit 1
+    fi
+  done
+}
+
 mkdir -p "$dest_dir"
-for name in "${names[@]}"; do
-  dest="$dest_dir/$name.js"
-  if [ -L "$dest" ]; then
-    echo "$dest is a symlink to $(readlink "$dest"); update that file, or remove the link and rerun" >&2
-    exit 1
-  fi
-done
+refuse_symlinked_destinations_before_writing_any
 for name in "${names[@]}"; do
   src="$here/sidebars/$name.js"
   dest="$dest_dir/$name.js"
