@@ -70,6 +70,17 @@ test("a description that doesn't start like the last message is not read as the 
   assert.deepEqual(JSON.parse(JSON.stringify(sb.buildQuestions([handSet, stale]))), []);
 });
 
+test("after a subagent hand-back that cmux keeps as the last message, the description is the reply", () => {
+  const handBack = '<agent-message from="a560ee7cb756973d9"> [Subagent hand-back] The text below is the final report...';
+  const questions = sb.buildQuestions([
+    ws("w1", { latestMessage: handBack, description: LONG_ASK, agents: [agent("a1", "idle")] }),
+    ws("w2", { latestMessage: "<task-notification> done...", agents: [agent("a2", "idle")] }),
+  ]).map((r) => [r.wsId, r.question]);
+  assert.deepEqual(JSON.parse(JSON.stringify(questions)), [
+    ["w1", "Which approach do you want for the old rows?\n1. Backfill them in one migration\n2. Leave them and backfill on read"],
+  ]);
+});
+
 test("render builds the list and the empty state without throwing", () => {
   for (const workspaces of [fixture, []]) {
     const ctx = loadSidebar({ file: "questions.js", workspaces, epoch: 1000 });
@@ -99,7 +110,7 @@ test("tapping a question selects its workspace and focuses the agent's terminal"
 const SAME = [
   "MAX_ROWS", "QUESTION_PROSE_LINES", "QUESTION_MAX_LINES", "QUESTION_TAIL_CHARS", "ENDS_IN_QUESTION",
   "LIST_ITEM", "CONFIDENCE", "CONFIDENCE_ASKS_BELOW", "ASK_MARKER", "TRAILING_MARKDOWN", "asksQuestion",
-  "REPLY_MATCH_CHARS", "lastReply", "askingAgentId", "KIND_SYMBOLS", "KIND_COLORS", "kindSymbol", "kindColor", "segments", "agentTitle",
+  "REPLY_MATCH_CHARS", "INJECTED_MESSAGE", "lastReply", "askingAgentId", "KIND_SYMBOLS", "KIND_COLORS", "kindSymbol", "kindColor", "segments", "agentTitle",
   "MOCHA.cardFill", "MOCHA.hoverFill", "CARD_RADIUS", "FONT", "fmtAgo", "epochNow", "focusAgent",
 ];
 const COPIES = [...SAME.map((e) => [e, e]), ["WAITING_COLOR", "STATUS.needs_input.color"]];

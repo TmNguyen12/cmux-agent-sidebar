@@ -77,11 +77,17 @@ function asksQuestion(message) {
 }
 
 const REPLY_MATCH_CHARS = 100;
+// Claude Code submits a subagent hand-back or task notification as a tagged
+// message, and cmux can keep it as the last message after the agent replies.
+const INJECTED_MESSAGE = /^<[a-z][a-z-]*[\s>]/;
 
 function lastReply(w) {
   const flat = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
-  const head = flat(w.latestMessage).slice(0, REPLY_MATCH_CHARS);
-  return head && flat(w.description).startsWith(head) ? w.description : w.latestMessage;
+  const last = flat(w.latestMessage);
+  const description = flat(w.description);
+  const head = last.slice(0, REPLY_MATCH_CHARS);
+  const fresh = INJECTED_MESSAGE.test(last) ? description !== "" : head && description.startsWith(head);
+  return fresh ? w.description : w.latestMessage;
 }
 
 // cmux gives the last message per workspace, not per agent, so it is read as
