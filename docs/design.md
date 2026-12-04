@@ -285,6 +285,11 @@ description to carry the whole reply.
 - A description that fails the match is ignored: one you set, one from before
   your last prompt, or one from a turn you interrupted. The Stop hook doesn't
   fire on an interrupt.
+- The exception is a last message that starts with a tag, such as
+  `<agent-message …>` or `<task-notification>`. Claude Code submits a
+  subagent hand-back or task notification that way, and cmux 0.65.2 can keep
+  it as the last message after the agent's reply. The description is the
+  reply then.
 - `askingAgentId` reads `lastReply` in both sidebars, so the agents sidebar
   turns orange on the same replies the panel lists.
 - The costs: the hook overwrites a description you set by hand. If the hook
