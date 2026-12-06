@@ -169,7 +169,8 @@ cmux passes a sidebar only the first 240 characters of a reply, but the whole wo
 - Its card shows the question and the options under it.
 - The hook writes on every stop, whether or not the reply asks.
 - A reply over 4,600 characters keeps its first 600 and last 4,000.
-- The sidebars read the description only while it starts like cmux's last message. A description from an earlier turn, or one you set, is ignored.
+- The hook stamps the reply with the time Claude stopped. The sidebars read the description only while that stamp is no older than the workspace's last message. A description from an earlier turn, or one you set, is ignored.
+- A freshly stamped reply also wins when cmux misses the stop, keeping your prompt as the last message and the agent blue.
 
 **1. Install the hook:**
 

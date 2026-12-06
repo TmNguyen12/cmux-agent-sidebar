@@ -42,7 +42,7 @@ There are two sidebars, `sidebars/agents.js` and `sidebars/questions.js`. Each i
 - **Receives** the full workspace object cmux passes to every sidebar, including prompts, last messages, transcript paths and PR links.
 - **Displays** workspace titles, folders, branches, dirty state, and each agent's kind, status, times, tab title or first prompt, and running subagent count.
 - **Reads the start of each workspace's last agent message**, as much as cmux passes, to tell whether it asks a question. In `agents.js` the text only picks the dot's color. `questions.js` shows it as plain text. Neither stores it or passes it to a cmux command.
-- **Reads the workspace description** the same way, in place of the last message, when it starts like that message. The opt-in Stop hook writes it.
+- **Reads the workspace description** the same way, in place of the last message, when the opt-in Stop hook's stamp in it is no older than that message. The hook writes it.
 - **Actions:** only `workspace.select` and `surface.focus`, and only from a click on a row. `tests/view.test.mjs` and `tests/questions.test.mjs` check that:
   - loading and rendering make no cmux calls;
   - every click handler calls only those two commands;

@@ -278,23 +278,27 @@ description to carry the whole reply.
 - The hook writes on every stop and never clears the description.
 - It exits 0 on every path, so bad input or a failed cmux call never shows
   a hook error in Claude.
-- `lastReply` returns the description in place of `latestMessage` when the
-  description starts like it. Both are whitespace collapsed, and the
-  description must start with the first 100 characters of `latestMessage`.
-  100 is under cmux's 240-character cut, so cmux's `...` never takes part.
-- A description that fails the match is ignored: one you set, one from before
-  your last prompt, or one from a turn you interrupted. The Stop hook doesn't
-  fire on an interrupt.
-- The exception is a last message that starts with a tag, such as
-  `<agent-message …>` or `<task-notification>`. Claude Code submits a
-  subagent hand-back or task notification that way, and cmux 0.65.2 can keep
-  it as the last message after the agent's reply. The description is the
-  reply then.
+- The hook ends the description with a stamp line, `<!-- stop <epoch
+  seconds> -->`, the time the turn ended.
+- `hookReply` returns the description without its stamp line while the stamp
+  is no more than 3 seconds older than the workspace's `latestAt`, the time
+  of its last message. The 3 seconds cover cmux recording the reply a moment
+  after the hook's stamp.
+- A fresh stamp means the agent replied after your last message, so the
+  sidebars trust it over cmux. On cmux 0.65.2, after some turns, cmux keeps
+  your prompt or a subagent hand-back as the last message, and still calls
+  the agent `working`, while Claude has stopped.
+  - The reply decides the question, whatever the agent's status.
+  - The agents sidebar shows that agent idle in place of `working`.
+- A description with no stamp or an older one is ignored: one you set, one
+  from before your last prompt, or one from a turn you interrupted. The Stop
+  hook doesn't fire on an interrupt. Then cmux's last message and status
+  decide, as without the hook.
 - `askingAgentId` reads `lastReply` in both sidebars, so the agents sidebar
   turns orange on the same replies the panel lists.
-- The costs: the hook overwrites a description you set by hand. If the hook
-  fails to write, a new reply that starts with the same 100 characters as the
-  previous one shows the previous reply.
+- The costs: the hook overwrites a description you set by hand. A prompt sent
+  within 3 seconds of the reply leaves the agent shown idle until it next
+  stops.
 
 ## Left to the builder
 
