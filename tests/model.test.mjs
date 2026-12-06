@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadSidebar, ws, agent, preview, LONG_ASK } from "./harness.mjs";
+import { loadSidebar, ws, agent, preview, stamped, LONG_ASK } from "./harness.mjs";
 
 const EPOCH = 1000;
 const sb = loadSidebar();
@@ -755,17 +755,19 @@ test("a reply cut short by cmux shows as waiting only when it starts with the ma
   assert.equal(group(r, "a:w2:b1").status, "idle");
 });
 
-test("a long reply asks through the Stop hook's description only while it starts like the last message", () => {
+test("the Stop hook's stamped reply decides the dot while it is no older than the last message", () => {
   const r = rows([
-    ws("w1", { directory: "/r/a", latestMessage: preview(LONG_ASK), description: LONG_ASK, agents: [agent("a1", "idle")] }),
-    ws("w2", { directory: "/r/b", latestMessage: preview(LONG_ASK), agents: [agent("b1", "idle")] }),
-    ws("w3", { directory: "/r/c", latestMessage: "Go with the first option.", description: LONG_ASK, agents: [agent("c1", "idle")] }),
-    ws("w4", { directory: "/r/d", latestMessage: "<agent-message from=\"x\"> [Subagent hand-back]...", description: LONG_ASK, agents: [agent("d1", "idle")] }),
+    ws("w1", { directory: "/r/a", latestMessage: preview(LONG_ASK), latestAt: 1000, description: stamped(LONG_ASK, 1000), agents: [agent("a1", "idle")] }),
+    ws("w2", { directory: "/r/b", latestMessage: preview(LONG_ASK), latestAt: 1000, agents: [agent("b1", "idle")] }),
+    ws("w3", { directory: "/r/c", latestMessage: "Go with the first option.", latestAt: 1200, description: stamped(LONG_ASK, 1000), agents: [agent("c1", "working")] }),
+    ws("w4", { directory: "/r/d", latestMessage: "look at the drafts", latestAt: 1000, description: stamped(LONG_ASK, 1100), agents: [agent("d1", "working")] }),
+    ws("w5", { directory: "/r/e", latestMessage: "fix it", latestAt: 1000, description: stamped("Fixed.", 1100), agents: [agent("e1", "working")] }),
   ]);
   assert.equal(group(r, "a:w1:a1").status, "needs_input");
   assert.equal(group(r, "a:w2:b1").status, "idle");
-  assert.equal(group(r, "a:w3:c1").status, "idle");
+  assert.equal(group(r, "a:w3:c1").status, "working");
   assert.equal(group(r, "a:w4:d1").status, "needs_input");
+  assert.equal(group(r, "a:w5:e1").status, "idle");
 });
 
 test("an idle agent whose workspace's last message asks a question is waiting on you", () => {

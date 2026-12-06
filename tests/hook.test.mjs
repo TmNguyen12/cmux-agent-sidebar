@@ -25,16 +25,24 @@ process.exit(${cmuxExit});
 }
 
 const stop = (reply) => JSON.stringify({ hook_event_name: "Stop", last_assistant_message: reply });
-const setDescription = (text) => ["workspace-action", "--action", "set-description", "--workspace", "ws-1", "--description", text];
+const setDescription = (text) => [
+  "workspace-action", "--action", "set-description", "--workspace", "ws-1", "--description", text + "\n<!-- stop T -->",
+];
+const STAMP = /\n<!-- stop (\d+) -->$/;
+const unstamped = (calls) => calls.map((c) => c.map((arg) => arg.replace(STAMP, "\n<!-- stop T -->")));
 
-test("the hook writes the reply into its workspace's description", () => {
+test("the hook writes the reply into its workspace's description, stamped with the time", () => {
   const s = sandbox();
   try {
     const reply = "Both tests pass.\n\nShould I push the branch?\n1. Yes\n2. No";
+    const before = Math.floor(Date.now() / 1000);
     const r = s.run(stop(reply));
+    const after = Math.floor(Date.now() / 1000);
     assert.equal(r.status, 0);
     assert.equal(r.stdout, "");
-    assert.deepEqual(s.calls(), [setDescription(reply)]);
+    assert.deepEqual(unstamped(s.calls()), [setDescription(reply)]);
+    const at = Number(STAMP.exec(s.calls()[0].at(-1))[1]);
+    assert.ok(at >= before && at <= after, `stamp ${at} outside ${before}..${after}`);
   } finally {
     rmSync(s.root, { recursive: true, force: true });
   }
@@ -47,7 +55,7 @@ test("a reply over 4,600 characters keeps its first 600 and last 4,000", () => {
     const long = "h".repeat(600) + "m".repeat(1000) + "t".repeat(3999) + "?";
     s.run(stop(whole));
     s.run(stop(long));
-    assert.deepEqual(s.calls(), [
+    assert.deepEqual(unstamped(s.calls()), [
       setDescription(whole),
       setDescription("h".repeat(600) + "\n…\n" + "t".repeat(3999) + "?"),
     ]);

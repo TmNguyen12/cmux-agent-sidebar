@@ -49,28 +49,37 @@ function asksQuestion(message) {
   return false;
 }
 
-const REPLY_MATCH_CHARS = 100;
-// Claude Code submits a subagent hand-back or task notification as a tagged
-// message, and cmux can keep it as the last message after the agent replies.
-const INJECTED_MESSAGE = /^<[a-z][a-z-]*[\s>]/;
+const STOP_STAMP = /\n<!-- stop (\d+) -->$/;
+const STAMP_SLACK_SECONDS = 3;
+
+// The Stop hook stamps the reply it writes into the description. A stamp no
+// older than the workspace's last message means the agent replied last, even
+// when cmux kept an earlier message or still calls the agent working.
+function hookReply(w) {
+  const description = String(w.description ?? "");
+  const stamp = STOP_STAMP.exec(description);
+  if (!stamp || Number(stamp[1]) + STAMP_SLACK_SECONDS < (w.latestAt ?? 0)) return undefined;
+  return description.slice(0, stamp.index);
+}
 
 function lastReply(w) {
-  const flat = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
-  const last = flat(w.latestMessage);
-  const description = flat(w.description);
-  const head = last.slice(0, REPLY_MATCH_CHARS);
-  const fresh = INJECTED_MESSAGE.test(last) ? description !== "" : head && description.startsWith(head);
-  return fresh ? w.description : w.latestMessage;
+  return hookReply(w) ?? w.latestMessage;
 }
 
 // cmux gives the last message per workspace, not per agent, so it is read as
 // the message of the workspace's most recently active agent. An older agent's
 // question is lost once another agent in that workspace speaks.
-function askingAgentId(w) {
+function latestAgent(w) {
   const agents = w.agents ?? [];
   if (agents.length === 0) return undefined;
-  const latest = agents.reduce((x, y) => ((y.lastActivityAt ?? 0) > (x.lastActivityAt ?? 0) ? y : x));
-  return latest.status === "idle" && asksQuestion(lastReply(w)) ? latest.id : undefined;
+  return agents.reduce((x, y) => ((y.lastActivityAt ?? 0) > (x.lastActivityAt ?? 0) ? y : x));
+}
+
+function askingAgentId(w) {
+  const latest = latestAgent(w);
+  if (!latest) return undefined;
+  const ended = hookReply(w) !== undefined || latest.status === "idle";
+  return ended && asksQuestion(lastReply(w)) ? latest.id : undefined;
 }
 
 const KIND_SYMBOLS = { claude: "✻", codex: "◆" };

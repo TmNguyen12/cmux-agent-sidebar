@@ -90,6 +90,9 @@ export const preview = (message) => {
   return flat.length > 240 ? flat.slice(0, 240) + "..." : flat;
 };
 
+// The description the Stop hook writes for a reply when the turn ends at `at`.
+export const stamped = (reply, at) => reply + "\n<!-- stop " + at + " -->";
+
 export const LONG_ASK = [
   "## What changed",
   ...Array.from({ length: 12 }, (_, i) => `- Step ${i + 1} of the migration now runs in its own transaction.`),

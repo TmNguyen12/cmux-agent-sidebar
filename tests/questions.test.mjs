@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { types } from "node:util";
 import vm from "node:vm";
-import { loadSidebar, ws, agent, preview, LONG_ASK } from "./harness.mjs";
+import { loadSidebar, ws, agent, preview, stamped, LONG_ASK } from "./harness.mjs";
 
 const sb = loadSidebar({ file: "questions.js" });
 
@@ -50,7 +50,9 @@ test("buildQuestions is empty when nothing waits", () => {
 test("with the Stop hook's full reply, a card shows the question and its options", () => {
   const marked = "Needs you: which table should the backfill use?\n\n" + LONG_ASK;
   const unsure = LONG_ASK.split("\n").slice(0, 13).join("\n") + "\nI could not find the caller.\n[confidence: 6/10 — inferred]";
-  const asking = (id, reply) => ws(id, { latestMessage: preview(reply), description: reply, agents: [agent(id, "idle")] });
+  const asking = (id, reply) => ws(id, {
+    latestMessage: preview(reply), latestAt: 1000, description: stamped(reply, 1000), agents: [agent(id, "idle")],
+  });
   const questions = sb.buildQuestions([asking("w1", LONG_ASK), asking("w2", marked), asking("w3", unsure)])
     .map((r) => [r.wsId, r.question]);
   assert.deepEqual(JSON.parse(JSON.stringify(questions)), [
@@ -60,25 +62,25 @@ test("with the Stop hook's full reply, a card shows the question and its options
   ]);
 });
 
-test("a description that doesn't start like the last message is not read as the reply", () => {
+test("a description without a stamp, or stamped more than 3s before the last message, is not the reply", () => {
   const handSet = ws("w1", {
-    latestMessage: preview("Pushed the branch. All tests pass."), description: LONG_ASK, agents: [agent("a1", "idle")],
+    latestMessage: "Pushed the branch. All tests pass.", latestAt: 1000, description: LONG_ASK, agents: [agent("a1", "idle")],
   });
   const stale = ws("w2", {
-    latestMessage: "Go with the first option.", description: LONG_ASK, agents: [agent("a2", "idle")],
+    latestMessage: "Go with the first option.", latestAt: 1004, description: stamped(LONG_ASK, 1000), agents: [agent("a2", "idle")],
   });
   assert.deepEqual(JSON.parse(JSON.stringify(sb.buildQuestions([handSet, stale]))), []);
 });
 
-test("after a subagent hand-back that cmux keeps as the last message, the description is the reply", () => {
+test("a fresh stamp beats a last message cmux didn't update and an agent it still calls working", () => {
   const handBack = '<agent-message from="a560ee7cb756973d9"> [Subagent hand-back] The text below is the final report...';
   const questions = sb.buildQuestions([
-    ws("w1", { latestMessage: handBack, description: LONG_ASK, agents: [agent("a1", "idle")] }),
-    ws("w2", { latestMessage: "<task-notification> done...", agents: [agent("a2", "idle")] }),
+    ws("w1", { latestMessage: handBack, latestAt: 1000, description: stamped(LONG_ASK, 1180), agents: [agent("a1", "working")] }),
+    ws("w2", { latestMessage: "look at the drafts", latestAt: 1003, description: stamped(LONG_ASK, 1000), agents: [agent("a2", "working")] }),
+    ws("w3", { latestMessage: "fix it", latestAt: 1000, description: stamped("Fixed.", 1100), agents: [agent("a3", "working")] }),
   ]).map((r) => [r.wsId, r.question]);
-  assert.deepEqual(JSON.parse(JSON.stringify(questions)), [
-    ["w1", "Which approach do you want for the old rows?\n1. Backfill them in one migration\n2. Leave them and backfill on read"],
-  ]);
+  const asked = "Which approach do you want for the old rows?\n1. Backfill them in one migration\n2. Leave them and backfill on read";
+  assert.deepEqual(JSON.parse(JSON.stringify(questions)), [["w1", asked], ["w2", asked]]);
 });
 
 test("render builds the list and the empty state without throwing", () => {
@@ -110,7 +112,7 @@ test("tapping a question selects its workspace and focuses the agent's terminal"
 const SAME = [
   "MAX_ROWS", "QUESTION_PROSE_LINES", "QUESTION_MAX_LINES", "QUESTION_TAIL_CHARS", "ENDS_IN_QUESTION",
   "LIST_ITEM", "CONFIDENCE", "CONFIDENCE_ASKS_BELOW", "ASK_MARKER", "TRAILING_MARKDOWN", "asksQuestion",
-  "REPLY_MATCH_CHARS", "INJECTED_MESSAGE", "lastReply", "askingAgentId", "KIND_SYMBOLS", "KIND_COLORS", "kindSymbol", "kindColor", "segments", "agentTitle",
+  "STOP_STAMP", "STAMP_SLACK_SECONDS", "hookReply", "lastReply", "latestAgent", "askingAgentId", "KIND_SYMBOLS", "KIND_COLORS", "kindSymbol", "kindColor", "segments", "agentTitle",
   "MOCHA.cardFill", "MOCHA.hoverFill", "CARD_RADIUS", "FONT", "fmtAgo", "epochNow", "focusAgent",
 ];
 const COPIES = [...SAME.map((e) => [e, e]), ["WAITING_COLOR", "STATUS.needs_input.color"]];
