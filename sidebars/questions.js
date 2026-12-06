@@ -135,22 +135,28 @@ function buildQuestions(workspaces) {
   workspaces.forEach((w, position) => {
     const order = w.index ?? position;
     const asking = askingAgentId(w);
+    const latest = latestAgent(w);
+    const ended = latest && (hookReply(w) !== undefined || latest.status === "idle") ? latest.id : undefined;
     for (const a of w.agents ?? []) {
-      if (a.id !== asking && a.status !== "needs_input") continue;
       const tab = (w.tabs ?? []).find((t) => t.id === a.panelId);
+      // A finished agent whose tab you haven't opened since is listed too,
+      // after the questions, so its reply isn't missed.
+      const done = a.id === ended && a.id !== asking && a.status !== "needs_input" && tab?.hasUnread === true;
+      if (a.id !== asking && a.status !== "needs_input" && !done) continue;
       out.push({
         key: "q:" + w.id + ":" + a.id, wsId: w.id, agent: a,
         title: agentTitle(a, tab, a.directory ?? w.directory),
         workspace: w.title ?? "",
         shortcut: order < 9 ? "⌘" + (order + 1) : "",
-        question: a.id === asking ? questionText(lastReply(w)) : NATIVE_QUESTION,
-        since: a.sinceEpoch ?? a.lastActivityAt,
-        native: a.id !== asking,
+        question: a.id === asking || done ? questionText(lastReply(w)) : NATIVE_QUESTION,
+        since: done ? a.lastActivityAt : a.sinceEpoch ?? a.lastActivityAt,
+        native: a.id !== asking && !done,
+        done,
       });
     }
   });
   const byKey = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-  out.sort((x, y) => (x.since - y.since) || byKey(x.key, y.key));
+  out.sort((x, y) => (x.done - y.done) || (x.since - y.since) || byKey(x.key, y.key));
   return out.slice(0, MAX_ROWS);
 }
 
@@ -159,6 +165,7 @@ const MOCHA = {
   hoverFill: "#11111b66",
 };
 const WAITING_COLOR = "#fab387";
+const DONE_COLOR = "#a6e3a1";
 const CARD_RADIUS = 6;
 const FONT = { xs: 12, sm: 13, md: 14, lg: 15 };
 
@@ -181,18 +188,23 @@ function focusAgent(row) {
 
 const rows = computed(() => buildQuestions(data.workspaces() ?? []));
 
+const countLabel = (n) => (n > 0 ? "● " + n : "");
+
 function headerRow() {
   return HStack({ spacing: 6 }, [
     Text("Questions").font(FONT.lg).weight("semibold").lineLimit(1),
     Spacer(),
-    Text(() => (rows().length > 0 ? "● " + rows().length : ""))
+    Text(() => countLabel(rows().filter((r) => !r.done).length))
       .font(FONT.sm).monospaced().color(WAITING_COLOR).lineLimit(1).fixedSize(),
+    Text(() => countLabel(rows().filter((r) => r.done).length))
+      .font(FONT.sm).monospaced().color(DONE_COLOR).lineLimit(1).fixedSize(),
   ]).paddingHorizontal(8);
 }
 
 function questionCard(row) {
   return VStack({ spacing: 2, alignment: "leading" }, [
     HStack({ spacing: 5 }, [
+      Text("●").font(FONT.xs).color(() => (row().done ? DONE_COLOR : WAITING_COLOR)).fixedSize(),
       Text(() => kindSymbol(row().agent.kind))
         .font(FONT.md).weight("bold").color(() => kindColor(row().agent.kind)).fixedSize(),
       Text(() => row().title).font(FONT.sm).weight("semibold").lineLimit(1).truncation("tail"),
@@ -207,7 +219,7 @@ function questionCard(row) {
     ]),
     Text(() => row().question)
       .font(FONT.sm).lineLimit(8).truncation("tail")
-      .color(() => (row().native ? "tertiary" : "primary")),
+      .color(() => (row().native ? "tertiary" : row().done ? "secondary" : "primary")),
   ])
     .padding(6)
     .cornerRadius(CARD_RADIUS)

@@ -42,6 +42,25 @@ test("buildQuestions lists each waiting agent once, oldest first, with its quest
   ]);
 });
 
+test("a finished agent whose tab is unread is listed after the questions, with its reply's end", () => {
+  const finished = (id, hasUnread, extra = {}) => ws(id, {
+    latestMessage: "Pushed the branch.\nAll tests pass.", tabs: [{ id: "p" + id, hasUnread }],
+    agents: [agent("a" + id, "idle", { lastActivityAt: 100, panelId: "p" + id })], ...extra,
+  });
+  const rows = sb.buildQuestions([
+    finished("1", true),
+    finished("2", false),
+    finished("3", undefined),
+    finished("4", true, { latestAt: 50, description: stamped("Fixed the build.", 60), agents: [agent("a4", "working", { lastActivityAt: 70, panelId: "p4" })] }),
+    ...fixture.slice(0, 1),
+  ]).map((r) => [r.key, r.done, r.question]);
+  assert.deepEqual(JSON.parse(JSON.stringify(rows)), [
+    ["q:w1:a1", false, "pick Postgres or SQLite?"],
+    ["q:4:a4", true, "Fixed the build."],
+    ["q:1:a1", true, "Pushed the branch.\nAll tests pass."],
+  ]);
+});
+
 test("buildQuestions is empty when nothing waits", () => {
   const done = ws("w1", { latestMessage: "Done.", agents: [agent("a1", "idle")] });
   assert.deepEqual(JSON.parse(JSON.stringify(sb.buildQuestions([ws("w0"), done]))), []);
