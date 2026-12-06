@@ -251,13 +251,22 @@ you, so you don't scan the agents sidebar for orange dots.
   terminal". The workspace's last message predates the prompt, so it isn't
   shown.
 - An agent is `idle` or `needs_input`, never both, so it gets one row.
-- Rows sort oldest first by `sinceEpoch`, else `lastActivityAt`, then by key.
-  It works as a queue. A new question lands at the bottom and moves no other
-  row.
+- A finished agent that asks nothing gets a `done` row while cmux marks its
+  tab unread (`hasUnread === true`). It must be the workspace's latest agent
+  with a fresh stamped reply or `idle` status. The card shows the reply's last
+  3 lines in a green card after the questions. Opening the tab clears the
+  flag and the row.
+  - A tab with no flag gets no row, so a finished agent you may have seen
+    doesn't fill the panel.
+- Rows sort questions first, then `done` rows. Each group sorts oldest first
+  by `sinceEpoch`, else `lastActivityAt` (a `done` row uses
+  `lastActivityAt`), then by key. It works as a queue. A new row lands at the
+  bottom of its group and moves no other row.
 - A card shows the kind symbol, title (the agent row's rule), age, `⌘N`,
   workspace title, and the question wrapped to 8 lines. A click selects the
   workspace and focuses the agent's terminal.
-- At most 200 rows. The header shows the count in Peach.
+- At most 200 rows. The header shows the question count in Peach and the
+  `done` count in Green.
 - Sidebars can't import each other, so `questions.js` copies the question
   rules, `lastReply`, `agentTitle`, the kind symbols, `fmtAgo`, `focusAgent` and the style
   constants from `agents.js`. `tests/questions.test.mjs` fails when a copy

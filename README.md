@@ -148,6 +148,8 @@ cmux right-sidebar set custom questions
   - A reply that starts with `Needs you:` shows that line without the marker.
   - Any other reply shows its last question and the lines under it, such as a list of options.
 - An agent cmux itself reports as waiting, such as at a permission prompt, shows "Waiting in its terminal". cmux gives no text for these.
+- A finished agent whose tab you haven't opened since gets a green card after the questions, with the last lines of its reply. Opening the tab clears it.
+- The header counts questions in orange and finished, unseen agents in green.
 - Without the [Full questions](#full-questions) hook, the question is a preview. cmux passes only the first 240 characters of a reply, so read the rest in the terminal.
 - cmux 0.65.2 shows no tab for a custom panel. After you click **Files** or another right-sidebar tab, run `cmux right-sidebar custom questions` to get back.
 
