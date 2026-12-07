@@ -245,13 +245,13 @@ function sectionRow(row) {
 // line says where the session works.
 function workspaceRow(row, nested) {
   const dot = () => (row().status === undefined ? NO_AGENTS : statusMeta(row().status));
-  return VStack({ spacing: 2, alignment: "leading" }, [
-    HStack({ spacing: 5 }, [
+  return VStack({ spacing: 5, alignment: "leading" }, [
+    HStack({ spacing: 6 }, [
       Text(() => dot().mark).font(FONT.xs).color(() => dot().color).fixedSize(),
       Text(() => row().shortcut).font(FONT.md).monospaced().color("tertiary").lineLimit(1).fixedSize(),
       Text(() => row().symbol).font(FONT.md).weight("bold").color(() => row().kindColor).fixedSize(),
       Text(() => row().title)
-        .font(FONT.sm).weight(nested ? "regular" : "semibold")
+        .font(FONT.md).weight(nested ? "medium" : "semibold")
         .lineLimit(1).truncation("tail")
         .color(() => (row().selected ? "primary" : "secondary")),
       Spacer(),
@@ -259,10 +259,10 @@ function workspaceRow(row, nested) {
         .font(FONT.xs).monospaced().color("tertiary").lineLimit(1).fixedSize().layoutPriority(2),
     ]),
     Text(() => row().place).font(FONT.xs).color("tertiary").lineLimit(1).truncation("middle")
-      .paddingLeading(16),
+      .paddingLeading(18),
   ])
-    .paddingLeading(nested ? 22 : 8).paddingTrailing(8).paddingVertical(6)
-    .cornerRadius(CARD_RADIUS)
+    .paddingLeading(nested ? 24 : 10).paddingTrailing(10).paddingVertical(10)
+    .cornerRadius(CARD_RADIUS + 2)
     .background(() => (row().selected ? MOCHA.focusFill : MOCHA.cardFill))
     .hoverBackground(MOCHA.hoverFill)
     .cursor("pointer")
@@ -284,7 +284,7 @@ const ROW_VIEWS = {
 };
 
 sidebar(() =>
-  VStack({ spacing: 4 }, [
+  VStack({ spacing: 6 }, [
     headerRow(),
     Divider(),
     ForEach({ items: rows, key: (r) => r.key }, (r) => ROW_VIEWS[r().kind](r)),
