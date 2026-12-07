@@ -141,9 +141,15 @@ function workspaceStatus(w, agents) {
   return STATUS_ORDER.find((s) => agents.some((a) => a.status === s)) ?? agents[0].status;
 }
 
+// One accent per conductor group, given out in group order, so two groups on
+// screen never share one. Catppuccin Mocha colors the status dots don't use:
+// Mauve, Teal, Pink, Yellow, Sky, Flamingo.
+const GROUP_ACCENTS = ["#cba6f7", "#94e2d5", "#f5c2e7", "#f9e2af", "#89dceb", "#f2cdcd"];
+const ROLE_KEYS = { conductor: "c:", worker: "w:", solo: "o:" };
+
 // cmux 0.65.2's data.groups() is always empty, so a group's conductor is its
 // first member in workspace order.
-function buildRows(workspaces, epoch) {
+function buildRows(workspaces, epoch, collapsed = new Set()) {
   const sorted = workspaces
     .map((w, position) => ({ w, order: w.index ?? position }))
     .sort((a, b) => a.order - b.order);
@@ -156,15 +162,15 @@ function buildRows(workspaces, epoch) {
     else groups.set(id, [entry]);
   }
 
-  const row = ({ w, order }, nested) => {
+  const row = ({ w, order }, role, accent) => {
     const agents = (w.agents ?? []).filter((a) => visible(a, epoch));
     const latest = agents.length
       ? agents.reduce((x, y) => ((y.lastActivityAt ?? 0) > (x.lastActivityAt ?? 0) ? y : x))
       : undefined;
     return {
-      key: (nested ? "w:" : "c:") + w.id, kind: "workspace", wsId: w.id, title: w.title || "untitled",
+      key: ROLE_KEYS[role] + w.id, kind: "workspace", role, accent, wsId: w.id, title: w.title || "untitled",
       place: placeOf(latest?.directory ?? w.directory),
-      shortcut: order < 9 ? "⌘" + (order + 1) : "", nested,
+      shortcut: order < 9 ? "⌘" + (order + 1) : "",
       status: workspaceStatus(w, agents),
       symbol: latest ? kindSymbol(latest.kind) : "", kindColor: kindColor(latest?.kind),
       since: latest?.lastActivityAt, selected: w.selected === true,
@@ -172,12 +178,19 @@ function buildRows(workspaces, epoch) {
   };
 
   const out = [];
-  for (const [conductor, ...workers] of groups.values()) {
-    out.push(row(conductor, false));
-    for (const e of workers) out.push(row(e, true));
+  let i = 0;
+  for (const [groupId, [conductor, ...members]] of groups) {
+    const accent = GROUP_ACCENTS[i++ % GROUP_ACCENTS.length];
+    const workers = members.map((e) => row(e, "worker", accent));
+    const head = { ...row(conductor, "conductor", accent), groupId, workers: workers.length, collapsed: collapsed.has(groupId) };
+    if (head.collapsed) {
+      head.hiddenWaiting = workers.filter((r) => r.status === "needs_input").length;
+      head.hiddenWorking = workers.filter((r) => r.status === "working").length;
+    }
+    out.push(head, ...(head.collapsed ? [] : workers));
   }
   if (others.length) out.push({ key: "s:other", kind: "section", label: "Other sessions" });
-  for (const e of others) out.push(row(e, true));
+  for (const e of others) out.push(row(e, "solo"));
   if (out.length > MAX_ROWS) {
     return [...out.slice(0, MAX_ROWS), { key: "m:rows", kind: "more", text: "+" + (out.length - MAX_ROWS) + " more" }];
   }
@@ -210,13 +223,24 @@ function fmtAgo(secs) {
 
 const epochNow = () => data.clock()?.epoch ?? 0;
 
-const rows = computed(() => buildRows(data.workspaces() ?? [], epochNow()));
+// Collapsed groups live only in this sidebar, so a reload expands them all.
+const [collapsedGroups, setCollapsedGroups] = signal(new Set());
+
+function toggleGroup(id) {
+  const next = new Set(collapsedGroups());
+  if (!next.delete(id)) next.add(id);
+  setCollapsedGroups(next);
+}
+
+const rows = computed(() => buildRows(data.workspaces() ?? [], epochNow(), collapsedGroups()));
 
 const counts = computed(() => {
   const c = { working: 0, waiting: 0 };
   for (const r of rows()) {
     if (r.status === "working") c.working += 1;
     if (r.status === "needs_input") c.waiting += 1;
+    c.working += r.hiddenWorking ?? 0;
+    c.waiting += r.hiddenWaiting ?? 0;
   }
   return c;
 });
@@ -242,32 +266,60 @@ function sectionRow(row) {
 }
 
 // Each row is a card two lines tall, so it is an easy click target; the second
-// line says where the session works.
-function workspaceRow(row, nested) {
+// line says where the session works. A conductor's card is outlined in its
+// group's accent and has the chevron that hides its workers; each worker card
+// is indented behind a bar in that accent.
+function workspaceRow(row) {
+  const role = row().role;
   const dot = () => (row().status === undefined ? NO_AGENTS : statusMeta(row().status));
-  return VStack({ spacing: 5, alignment: "leading" }, [
-    HStack({ spacing: 6 }, [
-      Text(() => dot().mark).font(FONT.xs).color(() => dot().color).fixedSize(),
-      Text(() => row().shortcut).font(FONT.md).monospaced().color("tertiary").lineLimit(1).fixedSize(),
-      Text(() => row().symbol).font(FONT.md).weight("bold").color(() => row().kindColor).fixedSize(),
-      Text(() => row().title)
-        .font(FONT.md).weight(nested ? "medium" : "semibold")
-        .lineLimit(1).truncation("tail")
-        .color(() => (row().selected ? "primary" : "secondary")),
-      Spacer(),
-      Text(() => (row().since ? fmtAgo(epochNow() - row().since) : ""))
-        .font(FONT.xs).monospaced().color("tertiary").lineLimit(1).fixedSize().layoutPriority(2),
+  const lead = {
+    conductor: [
+      Image("chevron.right")
+        .font(10).weight("semibold").color(() => row().accent)
+        .rotation(() => (row().collapsed ? 0 : 90))
+        .frame({ width: 12, height: 16 })
+        .onTap(() => toggleGroup(row().groupId)),
+    ],
+    worker: [RoundedRectangle({ width: 3, height: 34, cornerRadius: 2 }).fill(() => row().accent)],
+    solo: [],
+  }[role];
+  const card = HStack({ spacing: 8 }, [
+    ...lead,
+    VStack({ spacing: 5, alignment: "leading" }, [
+      HStack({ spacing: 6 }, [
+        Text(() => dot().mark).font(FONT.xs).color(() => dot().color).fixedSize(),
+        Text(() => row().shortcut).font(FONT.md).monospaced().color("tertiary").lineLimit(1).fixedSize(),
+        Text(() => row().symbol).font(FONT.md).weight("bold").color(() => row().kindColor).fixedSize(),
+        Text(() => row().title)
+          .font(FONT.md).weight(role === "conductor" ? "semibold" : "medium")
+          .lineLimit(1).truncation("tail")
+          .color(() => (row().selected ? "primary" : "secondary")),
+        Spacer(),
+        Text(() => (row().since ? fmtAgo(epochNow() - row().since) : ""))
+          .font(FONT.xs).monospaced().color("tertiary").lineLimit(1).fixedSize().layoutPriority(2),
+      ]),
+      HStack({ spacing: 6 }, [
+        Text(() => row().place).font(FONT.xs).color("tertiary").lineLimit(1).truncation("middle"),
+        Spacer(),
+        Text(() => (row().collapsed ? row().workers + " hidden" : ""))
+          .font(FONT.xs).color("tertiary").lineLimit(1).fixedSize(),
+        Text(() => (row().hiddenWaiting ? "● " + row().hiddenWaiting : ""))
+          .font(FONT.xs).monospaced().color(STATUS.needs_input.color).lineLimit(1).fixedSize(),
+        Text(() => (row().hiddenWorking ? "● " + row().hiddenWorking : ""))
+          .font(FONT.xs).monospaced().color(STATUS.working.color).lineLimit(1).fixedSize(),
+      ]).paddingLeading(18),
     ]),
-    Text(() => row().place).font(FONT.xs).color("tertiary").lineLimit(1).truncation("middle")
-      .paddingLeading(18),
   ])
-    .paddingLeading(nested ? 24 : 10).paddingTrailing(10).paddingVertical(10)
+    .paddingLeading(role === "worker" ? 8 : 10).paddingTrailing(10).paddingVertical(10)
     .cornerRadius(CARD_RADIUS + 2)
     .background(() => (row().selected ? MOCHA.focusFill : MOCHA.cardFill))
+    .borderColor(() => (role === "conductor" ? row().accent + "99" : "clear"))
+    .borderWidth(1)
     .hoverBackground(MOCHA.hoverFill)
     .cursor("pointer")
     .frame({ maxWidth: "infinity" })
     .onTap(() => cmux("workspace.select", { workspace_id: row().wsId }));
+  return role === "worker" ? HStack({ spacing: 0 }, [card]).paddingLeading(12) : card;
 }
 
 function moreRow(row) {
@@ -279,7 +331,7 @@ function moreRow(row) {
 
 const ROW_VIEWS = {
   section: sectionRow,
-  workspace: (r) => workspaceRow(r, r().nested),
+  workspace: workspaceRow,
   more: moreRow,
 };
 

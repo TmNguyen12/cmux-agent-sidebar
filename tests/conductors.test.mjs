@@ -23,20 +23,21 @@ const listedOutOfIndexOrder = [
 ];
 
 test("a group's members nest under its first member by index, and ungrouped ones go under Other sessions", () => {
-  assert.deepEqual(keys(listedOutOfIndexOrder), ["c:c", "w:w4", "w:w5", "s:other", "w:other", "w:solo"]);
+  assert.deepEqual(keys(listedOutOfIndexOrder), ["c:c", "w:w4", "w:w5", "s:other", "o:other", "o:solo"]);
   const r = rows(listedOutOfIndexOrder);
   assert.deepEqual(r.map((x) => x.title ?? x.label), [
     "conductor BETA TESTING", "LUM-303 tndev design", "LUM-123 therapy app",
     "Other sessions", "Cmux right sidebar", "HUMAN SIGN OFF",
   ]);
-  assert.deepEqual(r.map((x) => x.nested), [false, true, true, undefined, true, true]);
+  assert.deepEqual(r.map((x) => x.role), ["conductor", "worker", "worker", undefined, "solo", "solo"]);
 });
 
 test("a workspace row carries its shortcut, latest agent's kind, activity time and selection", () => {
   const r = rows(listedOutOfIndexOrder);
   assert.deepEqual(row(r, "c:c"), {
-    key: "c:c", kind: "workspace", wsId: "c", title: "conductor BETA TESTING", place: "", shortcut: "⌘3", nested: false,
-    status: "idle", symbol: "✻", kindColor: "#D97757", since: 956, selected: true,
+    key: "c:c", kind: "workspace", role: "conductor", accent: "#cba6f7", wsId: "c", title: "conductor BETA TESTING",
+    place: "", shortcut: "⌘3", status: "idle", symbol: "✻", kindColor: "#D97757", since: 956, selected: true,
+    groupId: "g1", workers: 2, collapsed: false,
   });
   assert.equal(row(r, "w:w5").symbol, "◆");
   assert.equal(row(r, "w:w5").kindColor, "primary");
@@ -56,13 +57,28 @@ test("a row's place is repo and worktree, or the folder name, from its latest ag
   assert.equal(place({ directory: "/" }), "/");
 });
 
-test("groups order by their conductor's index, not by when a member is listed", () => {
-  assert.deepEqual(keys([
+test("groups order by their conductor's index, and each group's rows share the next accent", () => {
+  const r = rows([
     ws("b2", { index: 1, group: "b" }),
     ws("a2", { index: 3, group: "a" }),
     ws("a1", { index: 2, group: "a" }),
     ws("b1", { index: 0, group: "b" }),
-  ]), ["c:b1", "w:b2", "c:a1", "w:a2"]);
+  ]);
+  assert.deepEqual(r.map((x) => x.key), ["c:b1", "w:b2", "c:a1", "w:a2"]);
+  assert.deepEqual(r.map((x) => x.accent), ["#cba6f7", "#cba6f7", "#94e2d5", "#94e2d5"]);
+});
+
+test("collapsing a group hides its workers, shows their waiting and running counts, and keeps the header counts", () => {
+  const ctx = loadSidebar({ file: "conductors.js", workspaces: listedOutOfIndexOrder, epoch: EPOCH });
+  const live = (expr) => host(vm.runInContext(expr, ctx));
+  const before = live("counts()");
+  ctx.toggleGroup("g1");
+  const r = live("rows()");
+  assert.deepEqual(r.map((x) => x.key), ["c:c", "s:other", "o:other", "o:solo"]);
+  assert.deepEqual([r[0].collapsed, r[0].hiddenWaiting, r[0].hiddenWorking], [true, 1, 1]);
+  assert.deepEqual(live("counts()"), before);
+  ctx.toggleGroup("g1");
+  assert.deepEqual(live("rows()").map((x) => x.key), keys(listedOutOfIndexOrder));
 });
 
 test("a group whose only member is its conductor still shows, and no header without ungrouped sessions", () => {
