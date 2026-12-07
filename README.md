@@ -145,7 +145,9 @@ cmux sidebar select agents
 ```
 
 - Each group shows its conductor first, with its workers nested under it in workspace order.
-- Every workspace outside a group goes under `Other sessions`.
+- Each group has its own accent color. The conductor's card is outlined in it, and each worker has a bar in it.
+- Click the chevron on a conductor to hide its workers. A hidden group shows how many workers it holds and how many wait or run. A sidebar reload shows them again.
+- Every workspace outside a group goes under `Other sessions`, not indented.
 - A row is a card two lines tall, so it is easy to click.
   - The first line shows the status dot, `⌘N`, `✻` or `◆`, the workspace title and how long ago an agent in it was last active.
   - The second line shows where the session works: `repo · worktree`, or the folder name outside a worktree.
