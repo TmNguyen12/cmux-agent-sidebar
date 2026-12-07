@@ -9,6 +9,7 @@ A [cmux](https://github.com/manaflow-ai/cmux) sidebar that shows each coding age
 - An agent waiting on your answer shows orange, not green, when its reply starts with `Needs you:`. See [Flag a question](#flag-a-question).
 - A second workspace on a folder, such as a new plain shell, gets a shell row under the folder while it has no agents.
 - Click a row to switch to its workspace. Click an agent to jump to its terminal.
+- A second sidebar, [Conductors](#conductors-sidebar), lists each conductor session with the workers it started.
 - No hooks, background jobs or network access. See [SECURITY.md](SECURITY.md).
 
 ## Install
@@ -22,11 +23,11 @@ You need cmux with Custom Sidebars on (the default, under **Settings → Custom 
 cmux sidebar select agents
 ```
 
-Expect `1 valid, 0 invalid.` from the installer.
+The installer installs both sidebars. Expect `1 valid, 0 invalid.` once for each.
 
 | Result | What to do |
 |---|---|
-| `backed up your existing …` | Your old `agents.js` is saved next to it as `agents.js.bak.<time>`. |
+| `backed up your existing …` | Your old file is saved next to it as `<name>.js.bak.<time>`. |
 | `cmux is not on PATH` | Install cmux, open it once, then rerun. |
 | `invalid` | Stop and keep the output. |
 
@@ -131,6 +132,27 @@ cmux passes a sidebar only the first 240 characters of an agent's last message. 
 - A reply short enough to arrive whole also shows orange when it ends on a question mark.
 - Agents already running keep their old instructions until you restart them.
 
+## Conductors sidebar
+
+A conductor is a Claude session that starts worker sessions, each in its own cmux workspace. It puts itself and its workers in one cmux workspace group. This sidebar shows those groups, one row per workspace.
+
+```sh
+cmux sidebar select conductors
+```
+
+```sh
+cmux sidebar select agents
+```
+
+- Each group shows its conductor first, with its workers nested under it in workspace order.
+- Every workspace outside a group goes under `Other sessions`.
+- A row shows the status dot, `⌘N`, `✻` or `◆`, the workspace title and how long ago an agent in it was last active.
+- The dot follows the agent rows' rules: orange if any agent waits on you or the last reply asks, blue if any runs, else green, or gray ○ when all its agents have ended. A workspace with no agents gets a dim dot.
+- The header counts are workspaces waiting and running.
+- Click a row to switch to its workspace.
+- The conductor is the group's first workspace in the workspace list. cmux 0.65.2 doesn't pass the group itself to sidebars, so the sidebar can't ask which workspace started it.
+- Folders and worktrees play no part. Use the agents sidebar for those.
+
 ## Tips
 
 - **Rename an agent:** press ⌘R in its tab, or `cmux rename-tab --surface <surface> "<name>"` (`cmux tree` lists surfaces). An untitled tab shows the agent's first prompt.
@@ -155,7 +177,7 @@ npm test
 ```
 
 - No dependencies. Node 22+ built-in test runner.
-- `tests/harness.mjs` loads `sidebars/agents.js` with cmux's API stubbed. The stubs can't prove the real render, so run `./install.sh` and look after a change.
+- `tests/harness.mjs` loads a sidebar file with cmux's API stubbed. The stubs can't prove the real render, so run `./install.sh` and look after a change.
 - Design and status colors: [docs/design.md](docs/design.md).
 
 ## License

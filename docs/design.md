@@ -1,7 +1,7 @@
 # cmux-agent-sidebar design
 
 createdAt: 2026-11-13 23:05 EST
-lastUpdated: 2026-11-21 22:30 EST
+lastUpdated: 2026-12-07 01:00 EST
 
 ## Intent
 
@@ -220,6 +220,33 @@ alone marks the selected card. That is intended: on a Base background the
 fill shows again. Inside it, the
 agent whose terminal has focus gets a faint fill. Group rows show the key, label
 and a `✱` when dirty. At most 200 rows, then "+N more".
+
+## Conductors sidebar
+
+`sidebars/conductors.js` is a second sidebar for conductor sessions: a Claude
+session that starts worker sessions, each in its own cmux workspace. The
+conductor puts itself and its workers in one cmux workspace group. The user
+switches between it and the agents sidebar with `cmux sidebar select`.
+
+- One row per workspace, labelled by the workspace title. Folders play no part.
+- Each workspace in a group has `group` set to the group's id. A group's rows
+  sit together: the conductor first, then the other members nested, in
+  workspace order (`index`). Groups sort by their conductor's index.
+- Every workspace with no group goes under an `Other sessions` header, in
+  workspace order. The header is left out when it would be empty.
+- The conductor is the group's first member by index. cmux 0.65.2's
+  `data.groups()` always returns `[]`, so the sidebar can't read the group's
+  anchor workspace. A worker moved above its conductor in the workspace list
+  takes the conductor's row.
+- The dot uses the agent rows' rules over the workspace's visible agents:
+  `needs_input` if cmux says so or `askingAgentId` finds a question, else
+  `working` if any agent runs, else `idle`. No visible agents gives a dim dot.
+- The time and the kind symbol come from the most recently active agent.
+- The header counts workspaces waiting and running, one per dot.
+- Tapping a row selects its workspace. The sidebar calls no other cmux verb.
+- Sidebars can't share modules, so the rules it needs (status, questions, kind
+  symbols, colors, sizes, `fmtAgo`) are copies of `agents.js`.
+  `tests/conductors.test.mjs` fails when a copy drifts.
 
 ## Left to the builder
 
