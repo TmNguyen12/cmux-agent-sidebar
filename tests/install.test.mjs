@@ -7,7 +7,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const INSTALL = fileURLToPath(new URL("../install.sh", import.meta.url));
-const SOURCE = readFileSync(fileURLToPath(new URL("../sidebars/agents.js", import.meta.url)), "utf8");
+const NAMES = ["agents", "conductors"];
+const source = (name) => readFileSync(fileURLToPath(new URL(`../sidebars/${name}.js`, import.meta.url)), "utf8");
 
 // A throwaway HOME with a stub `cmux` that only records its arguments.
 function sandbox() {
@@ -39,13 +40,15 @@ function filesUnder(dir) {
     .sort();
 }
 
-test("install writes only the sidebar file and validates it", () => {
+test("install writes only the sidebar files and validates each", () => {
   const s = sandbox();
   try {
     s.run();
-    assert.deepEqual(filesUnder(s.root), ["bin/cmux", "cmux.log", "home/.config/cmux/sidebars/agents.js"]);
-    assert.equal(readFileSync(join(s.sidebars, "agents.js"), "utf8"), SOURCE);
-    assert.equal(s.cmuxLog(), "sidebar validate agents\n");
+    assert.deepEqual(filesUnder(s.root), [
+      "bin/cmux", "cmux.log", "home/.config/cmux/sidebars/agents.js", "home/.config/cmux/sidebars/conductors.js",
+    ]);
+    for (const name of NAMES) assert.equal(readFileSync(join(s.sidebars, name + ".js"), "utf8"), source(name));
+    assert.equal(s.cmuxLog(), "sidebar validate agents\nsidebar validate conductors\n");
   } finally {
     rmSync(s.root, { recursive: true, force: true });
   }
@@ -56,7 +59,7 @@ test("re-running an unchanged install makes no backup", () => {
   try {
     s.run();
     s.run();
-    assert.deepEqual(readdirSync(s.sidebars), ["agents.js"]);
+    assert.deepEqual(readdirSync(s.sidebars).sort(), ["agents.js", "conductors.js"]);
   } finally {
     rmSync(s.root, { recursive: true, force: true });
   }
@@ -69,7 +72,7 @@ test("a different existing agents.js is backed up before it is replaced", () => 
     writeFileSync(join(s.sidebars, "agents.js"), "// mine\n");
     s.run();
     const files = readdirSync(s.sidebars).sort();
-    assert.equal(files.length, 2);
+    assert.equal(files.length, 3);
     assert.match(files[1], /^agents\.js\.bak\.\d+$/);
     assert.equal(readFileSync(join(s.sidebars, files[1]), "utf8"), "// mine\n");
   } finally {
@@ -90,15 +93,16 @@ test("install refuses to run without cmux on PATH", () => {
   }
 });
 
-test("install refuses to replace a symlinked agents.js and leaves its target alone", () => {
+test("install refuses to replace a symlinked conductors.js, writes nothing and leaves its target alone", () => {
   const s = sandbox();
   try {
     mkdirSync(s.sidebars, { recursive: true });
-    const target = join(s.root, "dotfiles-agents.js");
+    const target = join(s.root, "dotfiles-conductors.js");
     writeFileSync(target, "// managed\n");
-    symlinkSync(target, join(s.sidebars, "agents.js"));
+    symlinkSync(target, join(s.sidebars, "conductors.js"));
     assert.throws(() => s.run(), /symlink/);
-    assert.ok(lstatSync(join(s.sidebars, "agents.js")).isSymbolicLink());
+    assert.deepEqual(readdirSync(s.sidebars), ["conductors.js"]);
+    assert.ok(lstatSync(join(s.sidebars, "conductors.js")).isSymbolicLink());
     assert.equal(readFileSync(target, "utf8"), "// managed\n");
   } finally {
     rmSync(s.root, { recursive: true, force: true });

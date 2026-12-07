@@ -1,7 +1,7 @@
 # cmux-agent-sidebar design
 
 createdAt: 2026-11-13 23:05 EST
-lastUpdated: 2026-11-21 22:30 EST
+lastUpdated: 2026-12-07 10:40 EST
 
 ## Intent
 
@@ -220,6 +220,47 @@ alone marks the selected card. That is intended: on a Base background the
 fill shows again. Inside it, the
 agent whose terminal has focus gets a faint fill. Group rows show the key, label
 and a `✱` when dirty. At most 200 rows, then "+N more".
+
+## Conductors sidebar
+
+`sidebars/conductors.js` is a second sidebar for conductor sessions: a Claude
+session that starts worker sessions, each in its own cmux workspace. The
+conductor puts itself and its workers in one cmux workspace group. The user
+switches between it and the agents sidebar with `cmux sidebar select`.
+
+- One row per workspace, labelled by the workspace title. Folders play no part
+  in placement.
+- Each row is a card two lines tall, for an easy click target. The second line
+  names where the session works: `repo · worktree` from `worktreeOf`, or the
+  folder name. It reads the most recently active agent's folder first, since
+  the workspace's folder follows whichever tab is focused.
+- Each workspace in a group has `group` set to the group's id. A group's rows
+  sit together: the conductor first, then the other members nested, in
+  workspace order (`index`). Groups sort by their conductor's index.
+- Each group gets the next color from `GROUP_ACCENTS`, in group order, so two
+  groups never share one while there are six or fewer. The palette skips the
+  status colors. The conductor's card has a 1pt outline in it; each worker is
+  indented behind a 3pt bar in it.
+- The conductor's chevron collapses its group. Collapsed groups are a signal
+  in the sidebar, not cmux's own group state, so a reload expands them. A
+  collapsed conductor shows its worker count and how many of them wait or
+  run, and the header still counts them.
+- Every workspace with no group goes under an `Other sessions` header, in
+  workspace order, not indented. The header is left out when it would be
+  empty.
+- The conductor is the group's first member by index. cmux 0.65.2's
+  `data.groups()` always returns `[]`, so the sidebar can't read the group's
+  anchor workspace. A worker moved above its conductor in the workspace list
+  takes the conductor's row.
+- The dot uses the agent rows' rules over the workspace's visible agents:
+  `needs_input` if cmux says so or `askingAgentId` finds a question, else
+  `working` if any agent runs, else `idle`. No visible agents gives a dim dot.
+- The time and the kind symbol come from the most recently active agent.
+- The header counts workspaces waiting and running, one per dot.
+- Tapping a row selects its workspace. The sidebar calls no other cmux verb.
+- Sidebars can't share modules, so the rules it needs (status, questions, kind
+  symbols, colors, sizes, `fmtAgo`) are copies of `agents.js`.
+  `tests/conductors.test.mjs` fails when a copy drifts.
 
 ## Left to the builder
 
