@@ -100,7 +100,6 @@ function kindColor(kind) {
   return Object.hasOwn(KIND_COLORS, kind) ? KIND_COLORS[kind] : "secondary";
 }
 
-
 function visible(agent, epoch) {
   return agent.status !== "ended" || epoch - (agent.lastActivityAt ?? 0) <= ENDED_VISIBLE_SECS;
 }
