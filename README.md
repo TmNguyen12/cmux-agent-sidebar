@@ -146,7 +146,9 @@ cmux sidebar select agents
 
 - Each group shows its conductor first, with its workers nested under it in workspace order.
 - Every workspace outside a group goes under `Other sessions`.
-- A row shows the status dot, `⌘N`, `✻` or `◆`, the workspace title and how long ago an agent in it was last active.
+- A row is a card two lines tall, so it is easy to click.
+  - The first line shows the status dot, `⌘N`, `✻` or `◆`, the workspace title and how long ago an agent in it was last active.
+  - The second line shows where the session works: `repo · worktree`, or the folder name outside a worktree.
 - The dot follows the agent rows' rules: orange if any agent waits on you or the last reply asks, blue if any runs, else green, or gray ○ when all its agents have ended. A workspace with no agents gets a dim dot.
 - The header counts are workspaces waiting and running.
 - Click a row to switch to its workspace.

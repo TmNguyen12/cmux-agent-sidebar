@@ -104,6 +104,35 @@ function visible(agent, epoch) {
   return agent.status !== "ended" || epoch - (agent.lastActivityAt ?? 0) <= ENDED_VISIBLE_SECS;
 }
 
+function segments(path) {
+  return String(path ?? "").split("/").filter((p) => p.length > 0);
+}
+
+function normPath(path) {
+  if (!path) return undefined;
+  return String(path).replace(/\/+$/, "") || "/";
+}
+
+function worktreeOf(path) {
+  const parts = segments(path);
+  const i = parts.lastIndexOf("worktrees");
+  const at = (repo, name) => ({
+    root: "/" + parts.slice(0, name + 1).join("/"), repo: "/" + repo.join("/"),
+    repoName: repo[repo.length - 1], name: parts[name],
+  });
+  if (i > 0 && parts[i - 1] === ".claude" && i < parts.length - 1) return at(parts.slice(0, i - 1), i + 1);
+  if (i >= 0 && i < parts.length - 2) return at([...parts.slice(0, i), parts[i + 1]], i + 2);
+  return undefined;
+}
+
+// Where a session works: "repo · worktree", or the folder name outside one.
+function placeOf(dir) {
+  const path = normPath(dir);
+  if (!path) return "";
+  const wt = worktreeOf(path);
+  return wt ? wt.repoName + " · " + wt.name : segments(path).pop() ?? "/";
+}
+
 const STATUS_ORDER = ["needs_input", "working", "idle", "ended"];
 
 function workspaceStatus(w, agents) {
@@ -134,6 +163,7 @@ function buildRows(workspaces, epoch) {
       : undefined;
     return {
       key: (nested ? "w:" : "c:") + w.id, kind: "workspace", wsId: w.id, title: w.title || "untitled",
+      place: placeOf(latest?.directory ?? w.directory),
       shortcut: order < 9 ? "⌘" + (order + 1) : "", nested,
       status: workspaceStatus(w, agents),
       symbol: latest ? kindSymbol(latest.kind) : "", kindColor: kindColor(latest?.kind),
@@ -159,6 +189,7 @@ function buildRows(workspaces, epoch) {
 // sidebar can be dragged narrow without wrapping.
 
 const MOCHA = {
+  cardFill: "#11111bb3", // Crust 70%
   focusFill: "#11111b", // Crust
   hoverFill: "#11111b66", // Crust 40%
 };
@@ -210,23 +241,29 @@ function sectionRow(row) {
     .frame({ maxWidth: "infinity" });
 }
 
+// Each row is a card two lines tall, so it is an easy click target; the second
+// line says where the session works.
 function workspaceRow(row, nested) {
   const dot = () => (row().status === undefined ? NO_AGENTS : statusMeta(row().status));
-  return HStack({ spacing: 5 }, [
-    Text(() => dot().mark).font(FONT.xs).color(() => dot().color).fixedSize(),
-    Text(() => row().shortcut).font(FONT.md).monospaced().color("tertiary").lineLimit(1).fixedSize(),
-    Text(() => row().symbol).font(FONT.md).weight("bold").color(() => row().kindColor).fixedSize(),
-    Text(() => row().title)
-      .font(FONT.sm).weight(nested ? "regular" : "semibold")
-      .lineLimit(1).truncation("tail")
-      .color(() => (row().selected ? "primary" : "secondary")),
-    Spacer(),
-    Text(() => (row().since ? fmtAgo(epochNow() - row().since) : ""))
-      .font(FONT.xs).monospaced().color("tertiary").lineLimit(1).fixedSize().layoutPriority(2),
+  return VStack({ spacing: 2, alignment: "leading" }, [
+    HStack({ spacing: 5 }, [
+      Text(() => dot().mark).font(FONT.xs).color(() => dot().color).fixedSize(),
+      Text(() => row().shortcut).font(FONT.md).monospaced().color("tertiary").lineLimit(1).fixedSize(),
+      Text(() => row().symbol).font(FONT.md).weight("bold").color(() => row().kindColor).fixedSize(),
+      Text(() => row().title)
+        .font(FONT.sm).weight(nested ? "regular" : "semibold")
+        .lineLimit(1).truncation("tail")
+        .color(() => (row().selected ? "primary" : "secondary")),
+      Spacer(),
+      Text(() => (row().since ? fmtAgo(epochNow() - row().since) : ""))
+        .font(FONT.xs).monospaced().color("tertiary").lineLimit(1).fixedSize().layoutPriority(2),
+    ]),
+    Text(() => row().place).font(FONT.xs).color("tertiary").lineLimit(1).truncation("middle")
+      .paddingLeading(16),
   ])
-    .paddingLeading(nested ? 18 : 8).paddingTrailing(8).paddingVertical(2)
-    .cornerRadius(CARD_RADIUS - 2)
-    .background(() => (row().selected ? MOCHA.focusFill : null))
+    .paddingLeading(nested ? 22 : 8).paddingTrailing(8).paddingVertical(6)
+    .cornerRadius(CARD_RADIUS)
+    .background(() => (row().selected ? MOCHA.focusFill : MOCHA.cardFill))
     .hoverBackground(MOCHA.hoverFill)
     .cursor("pointer")
     .frame({ maxWidth: "infinity" })
@@ -247,7 +284,7 @@ const ROW_VIEWS = {
 };
 
 sidebar(() =>
-  VStack({ spacing: 1 }, [
+  VStack({ spacing: 4 }, [
     headerRow(),
     Divider(),
     ForEach({ items: rows, key: (r) => r.key }, (r) => ROW_VIEWS[r().kind](r)),

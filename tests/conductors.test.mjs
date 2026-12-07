@@ -35,11 +35,25 @@ test("a group's members nest under its first member by index, and ungrouped ones
 test("a workspace row carries its shortcut, latest agent's kind, activity time and selection", () => {
   const r = rows(listedOutOfIndexOrder);
   assert.deepEqual(row(r, "c:c"), {
-    key: "c:c", kind: "workspace", wsId: "c", title: "conductor BETA TESTING", shortcut: "⌘3", nested: false,
+    key: "c:c", kind: "workspace", wsId: "c", title: "conductor BETA TESTING", place: "", shortcut: "⌘3", nested: false,
     status: "idle", symbol: "✻", kindColor: "#D97757", since: 956, selected: true,
   });
   assert.equal(row(r, "w:w5").symbol, "◆");
   assert.equal(row(r, "w:w5").kindColor, "primary");
+});
+
+test("a row's place is repo and worktree, or the folder name, from its latest agent's folder first", () => {
+  const place = (extra) => rows([ws("w", extra)]).find((x) => x.kind === "workspace").place;
+  const repo = "/Users/me/code/bluebird-platform";
+  assert.equal(place({ directory: repo }), "bluebird-platform");
+  assert.equal(place({ directory: repo + "/.claude/worktrees/lum-123-therapy-app/" }), "bluebird-platform · lum-123-therapy-app");
+  assert.equal(place({ directory: "/Users/me/code/worktrees/bluebird-platform/psr-1/src" }), "bluebird-platform · psr-1");
+  assert.equal(place({
+    directory: repo,
+    agents: [agent("old", "idle", { lastActivityAt: 10, directory: "/x/old" }),
+      agent("new", "idle", { lastActivityAt: 900, directory: repo + "/.claude/worktrees/lum-9" })],
+  }), "bluebird-platform · lum-9");
+  assert.equal(place({ directory: "/" }), "/");
 });
 
 test("groups order by their conductor's index, not by when a member is listed", () => {
@@ -103,7 +117,7 @@ const SAME = [
   "ENDED_VISIBLE_SECS", "MAX_ROWS", "STATUS", "statusMeta", "QUESTION_PROSE_LINES", "QUESTION_MAX_LINES",
   "QUESTION_TAIL_CHARS", "ENDS_IN_QUESTION", "LIST_ITEM", "CONFIDENCE", "CONFIDENCE_ASKS_BELOW", "ASK_MARKER",
   "TRAILING_MARKDOWN", "asksQuestion", "askingAgentId", "KIND_SYMBOLS", "KIND_COLORS", "kindSymbol", "kindColor",
-  "visible", "MOCHA.focusFill", "MOCHA.hoverFill", "CARD_RADIUS", "FONT", "fmtAgo", "epochNow", "moreRow",
+  "visible", "segments", "normPath", "worktreeOf", "MOCHA.cardFill", "MOCHA.focusFill", "MOCHA.hoverFill", "CARD_RADIUS", "FONT", "fmtAgo", "epochNow", "moreRow",
 ];
 
 test("conductors.js copies of agents.js code match the originals", () => {

@@ -228,7 +228,12 @@ session that starts worker sessions, each in its own cmux workspace. The
 conductor puts itself and its workers in one cmux workspace group. The user
 switches between it and the agents sidebar with `cmux sidebar select`.
 
-- One row per workspace, labelled by the workspace title. Folders play no part.
+- One row per workspace, labelled by the workspace title. Folders play no part
+  in placement.
+- Each row is a card two lines tall, for an easy click target. The second line
+  names where the session works: `repo · worktree` from `worktreeOf`, or the
+  folder name. It reads the most recently active agent's folder first, since
+  the workspace's folder follows whichever tab is focused.
 - Each workspace in a group has `group` set to the group's id. A group's rows
   sit together: the conductor first, then the other members nested, in
   workspace order (`index`). Groups sort by their conductor's index.
