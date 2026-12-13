@@ -131,7 +131,7 @@ test("tapping a question selects its workspace and focuses the agent's terminal"
 const SAME = [
   "MAX_ROWS", "QUESTION_PROSE_LINES", "QUESTION_MAX_LINES", "QUESTION_TAIL_CHARS", "ENDS_IN_QUESTION",
   "LIST_ITEM", "CONFIDENCE", "CONFIDENCE_ASKS_BELOW", "ASK_MARKER", "TRAILING_MARKDOWN", "asksQuestion",
-  "STOP_STAMP", "STAMP_SLACK_SECONDS", "hookReply", "lastReply", "latestAgent", "askingAgentId", "KIND_SYMBOLS", "KIND_COLORS", "kindSymbol", "kindColor", "segments", "agentTitle",
+  "STOP_STAMP", "STAMP_SLACK_SECONDS", "hookReply", "lastReply", "latestAgent", "askingAgentId", "KIND_SYMBOLS", "KIND_COLORS", "kindSymbol", "kindColor", "segments", "agentTitle", "shortcutKeys",
   "MOCHA.cardFill", "MOCHA.hoverFill", "CARD_RADIUS", "FONT", "fmtAgo", "epochNow", "focusAgent",
 ];
 const COPIES = [...SAME.map((e) => [e, e]), ["WAITING_COLOR", "STATUS.needs_input.color"]];

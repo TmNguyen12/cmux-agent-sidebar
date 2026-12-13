@@ -1,4 +1,4 @@
-// Sidebars can't share modules, so everything from MAX_ROWS to agentTitle is
+// Sidebars can't share modules, so everything from MAX_ROWS to shortcutKeys is
 // copied from agents.js, and tests/questions.test.mjs fails when a copy drifts.
 
 // cmux asks sidebars to cap long lists: a render over the runtime's budget is
@@ -111,6 +111,26 @@ function agentTitle(agent, tab, dir) {
   return agent.title || segments(dir).pop() || agent.name || "agent";
 }
 
+// cmux numbers ⌘1…⌘9 over sidebar rows in workspace order, but a group's
+// anchor is drawn as the group header and gets no number. cmux 0.65.2's
+// data.groups() is always empty, so a group's anchor is its first member.
+function shortcutKeys(workspaces) {
+  const anchored = new Set();
+  const keys = new Map();
+  workspaces
+    .map((w, position) => ({ w, order: w.index ?? position }))
+    .sort((a, b) => a.order - b.order)
+    .forEach(({ w, order }) => {
+      if (w.group !== undefined && w.group !== null && !anchored.has(w.group)) {
+        anchored.add(w.group);
+        return;
+      }
+      const n = order - anchored.size;
+      keys.set(order, n < 9 ? "⌘" + (n + 1) : "");
+    });
+  return keys;
+}
+
 // cmux reports a permission prompt or a question dialog as needs_input but
 // passes none of its text. The workspace's last message predates the prompt,
 // so it is not shown for these.
@@ -131,6 +151,7 @@ function questionText(reply) {
 }
 
 function buildQuestions(workspaces) {
+  const keys = shortcutKeys(workspaces);
   const out = [];
   workspaces.forEach((w, position) => {
     const order = w.index ?? position;
@@ -147,7 +168,7 @@ function buildQuestions(workspaces) {
         key: "q:" + w.id + ":" + a.id, wsId: w.id, agent: a,
         title: agentTitle(a, tab, a.directory ?? w.directory),
         workspace: w.title ?? "",
-        shortcut: order < 9 ? "⌘" + (order + 1) : "",
+        shortcut: keys.get(order) ?? "",
         question: a.id === asking || done ? questionText(lastReply(w)) : NATIVE_QUESTION,
         since: done ? a.lastActivityAt : a.sinceEpoch ?? a.lastActivityAt,
         native: a.id !== asking && !done,

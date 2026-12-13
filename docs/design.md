@@ -270,7 +270,7 @@ you, so you don't scan the agents sidebar for orange dots.
 - At most 200 rows. The header shows the question count in Peach and the
   `done` count in Green.
 - Sidebars can't import each other, so `questions.js` copies the question
-  rules, `lastReply`, `agentTitle`, the kind symbols, `fmtAgo`, `focusAgent` and the style
+  rules, `lastReply`, `agentTitle`, `shortcutKeys`, the kind symbols, `fmtAgo`, `focusAgent` and the style
   constants from `agents.js`. `tests/questions.test.mjs` fails when a copy
   drifts.
 
