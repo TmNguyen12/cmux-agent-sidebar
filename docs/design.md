@@ -104,6 +104,8 @@ Placement: the left pane (chosen) or a right-sidebar panel, which has a
   folder to its focused tab.
 - Each group shows its workspace's ⌘1…⌘9 key, including a group that is only
   an agent's folder.
+- Keys match cmux's: cmux draws a workspace group's first workspace as the
+  group header and gives it no key, so the workspaces after it shift up one.
 - Agents in a group keep workspace order, then tab order, then id. Status
   changes don't move rows; the dot and the header counts show status.
 

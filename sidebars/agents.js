@@ -175,10 +175,31 @@ function visible(agent, epoch) {
   return agent.status !== "ended" || epoch - (agent.lastActivityAt ?? 0) <= ENDED_VISIBLE_SECS;
 }
 
+// cmux numbers ⌘1…⌘9 over sidebar rows in workspace order, but a group's
+// anchor is drawn as the group header and gets no number. cmux 0.65.2's
+// data.groups() is always empty, so a group's anchor is its first member.
+function shortcutKeys(workspaces) {
+  const anchored = new Set();
+  const keys = new Map();
+  workspaces
+    .map((w, position) => ({ w, order: w.index ?? position }))
+    .sort((a, b) => a.order - b.order)
+    .forEach(({ w, order }) => {
+      if (w.group !== undefined && w.group !== null && !anchored.has(w.group)) {
+        anchored.add(w.group);
+        return;
+      }
+      const n = order - anchored.size;
+      keys.set(order, n < 9 ? "⌘" + (n + 1) : "");
+    });
+  return keys;
+}
+
 // Flat, keyed row list for one ForEach: a group row per worktree, repo or
 // folder, each followed by its agent rows, then its shell rows. Keys encode the
 // row kind, so a key's template never changes kind across live updates.
 function buildRows(workspaces, epoch) {
+  const keys = shortcutKeys(workspaces);
   // A workspace sitting in a checkout's subfolder reports the checkout's
   // branch, so it would look like a repo of its own. Fold it into the
   // outermost open checkout that holds it on the same branch. A worktree
@@ -292,7 +313,7 @@ function buildRows(workspaces, epoch) {
   // workspace's folder to its focused tab, so groups in one workspace sort by
   // folder, and agents sort by tab, not by status.
   const byKey = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-  const wsKey = (order) => (order < 9 ? "⌘" + (order + 1) : "");
+  const wsKey = (order) => keys.get(order) ?? "";
   const ordered = [...groups.values()].sort((a, b) => a.order - b.order || byKey(a.key, b.key));
 
   // Checkouts of one repo sit under one repo row. A folder with no known
