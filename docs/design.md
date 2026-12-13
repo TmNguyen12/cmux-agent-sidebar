@@ -261,7 +261,7 @@ switches between it and the agents sidebar with `cmux sidebar select`.
 - The header counts workspaces waiting and running, one per dot.
 - Tapping a row selects its workspace. The sidebar calls no other cmux verb.
 - Sidebars can't share modules, so the rules it needs (status, questions, kind
-  symbols, colors, sizes, `fmtAgo`) are copies of `agents.js`.
+  symbols, `⌘` keys, colors, sizes, `fmtAgo`) are copies of `agents.js`.
   `tests/conductors.test.mjs` fails when a copy drifts.
 
 ## Left to the builder

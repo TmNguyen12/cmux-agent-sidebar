@@ -9,8 +9,8 @@
 //   cmux sidebar select conductors
 
 // ── model ────────────────────────────────────────────────────────────────────
-// The status, question and kind rules, and the theme values in the view, are
-// copied from agents.js, since sidebars can't share modules.
+// The status, question, kind and ⌘ key rules, and the theme values in the view,
+// are copied from agents.js, since sidebars can't share modules.
 
 // Ended sessions stay visible briefly (a just-finished agent is still news).
 const ENDED_VISIBLE_SECS = 15 * 60;
@@ -104,6 +104,26 @@ function visible(agent, epoch) {
   return agent.status !== "ended" || epoch - (agent.lastActivityAt ?? 0) <= ENDED_VISIBLE_SECS;
 }
 
+// cmux numbers ⌘1…⌘9 over sidebar rows in workspace order, but a group's
+// anchor is drawn as the group header and gets no number. cmux 0.65.2's
+// data.groups() is always empty, so a group's anchor is its first member.
+function shortcutKeys(workspaces) {
+  const anchored = new Set();
+  const keys = new Map();
+  workspaces
+    .map((w, position) => ({ w, order: w.index ?? position }))
+    .sort((a, b) => a.order - b.order)
+    .forEach(({ w, order }) => {
+      if (w.group !== undefined && w.group !== null && !anchored.has(w.group)) {
+        anchored.add(w.group);
+        return;
+      }
+      const n = order - anchored.size;
+      keys.set(order, n < 9 ? "⌘" + (n + 1) : "");
+    });
+  return keys;
+}
+
 function segments(path) {
   return String(path ?? "").split("/").filter((p) => p.length > 0);
 }
@@ -150,6 +170,7 @@ const ROLE_KEYS = { conductor: "c:", worker: "w:", solo: "o:" };
 // cmux 0.65.2's data.groups() is always empty, so a group's conductor is its
 // first member in workspace order.
 function buildRows(workspaces, epoch, collapsed = new Set()) {
+  const keys = shortcutKeys(workspaces);
   const sorted = workspaces
     .map((w, position) => ({ w, order: w.index ?? position }))
     .sort((a, b) => a.order - b.order);
@@ -170,7 +191,7 @@ function buildRows(workspaces, epoch, collapsed = new Set()) {
     return {
       key: ROLE_KEYS[role] + w.id, kind: "workspace", role, accent, wsId: w.id, title: w.title || "untitled",
       place: placeOf(latest?.directory ?? w.directory),
-      shortcut: order < 9 ? "⌘" + (order + 1) : "",
+      shortcut: keys.get(order) ?? "",
       status: workspaceStatus(w, agents),
       symbol: latest ? kindSymbol(latest.kind) : "", kindColor: kindColor(latest?.kind),
       since: latest?.lastActivityAt, selected: w.selected === true,

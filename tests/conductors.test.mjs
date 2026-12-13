@@ -36,7 +36,7 @@ test("a workspace row carries its shortcut, latest agent's kind, activity time a
   const r = rows(listedOutOfIndexOrder);
   assert.deepEqual(row(r, "c:c"), {
     key: "c:c", kind: "workspace", role: "conductor", accent: "#cba6f7", wsId: "c", title: "conductor BETA TESTING",
-    place: "", shortcut: "⌘3", status: "idle", symbol: "✻", kindColor: "#D97757", since: 956, selected: true,
+    place: "", shortcut: "", status: "idle", symbol: "✻", kindColor: "#D97757", since: 956, selected: true,
     groupId: "g1", workers: 2, collapsed: false,
   });
   assert.equal(row(r, "w:w5").symbol, "◆");
@@ -133,7 +133,7 @@ const SAME = [
   "ENDED_VISIBLE_SECS", "MAX_ROWS", "STATUS", "statusMeta", "QUESTION_PROSE_LINES", "QUESTION_MAX_LINES",
   "QUESTION_TAIL_CHARS", "ENDS_IN_QUESTION", "LIST_ITEM", "CONFIDENCE", "CONFIDENCE_ASKS_BELOW", "ASK_MARKER",
   "TRAILING_MARKDOWN", "asksQuestion", "askingAgentId", "KIND_SYMBOLS", "KIND_COLORS", "kindSymbol", "kindColor",
-  "visible", "segments", "normPath", "worktreeOf", "MOCHA.cardFill", "MOCHA.focusFill", "MOCHA.hoverFill", "CARD_RADIUS", "FONT", "fmtAgo", "epochNow", "moreRow",
+  "visible", "shortcutKeys", "segments", "normPath", "worktreeOf", "MOCHA.cardFill", "MOCHA.focusFill", "MOCHA.hoverFill", "CARD_RADIUS", "FONT", "fmtAgo", "epochNow", "moreRow",
 ];
 
 test("conductors.js copies of agents.js code match the originals", () => {
