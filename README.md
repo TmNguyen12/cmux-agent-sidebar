@@ -10,7 +10,7 @@ A [cmux](https://github.com/manaflow-ai/cmux) sidebar that shows each coding age
 - A second workspace on a folder, such as a new plain shell, gets a shell row under the folder while it has no agents.
 - Click a row to switch to its workspace. Click an agent to jump to its terminal.
 - A second sidebar, the [Questions panel](#questions-panel), lists every agent waiting on you in cmux's right sidebar.
-- The sidebars use no hooks, background jobs or network access. An optional Claude Code hook, [Full questions](#full-questions), is separate. See [SECURITY.md](SECURITY.md).
+- The sidebars use no hooks, background jobs or network access. An optional hook for Claude Code and Codex, [Full questions](#full-questions), is separate. See [SECURITY.md](SECURITY.md).
 
 ## Install
 
@@ -148,6 +148,7 @@ cmux right-sidebar set custom questions
   - A reply that starts with `Needs you:` shows that line without the marker.
   - Any other reply shows its last question and the lines under it, such as a list of options.
 - An agent cmux itself reports as waiting, such as at a permission prompt, shows "Waiting in its terminal". cmux gives no text for these.
+- cmux reports Codex as running while it waits for an approval. With the [Full questions](#full-questions) hook, that approval gets a card too.
 - A finished agent whose tab you haven't opened since gets a green card after the questions, with the last lines of its reply. Opening the tab clears it.
 - The header counts questions in orange and finished, unseen agents in green.
 - Without the [Full questions](#full-questions) hook, the question is a preview. cmux passes only the first 240 characters of a reply, so read the rest in the terminal.
@@ -163,16 +164,23 @@ This is untested with cmux's `needs_input` status. If cmux doesn't report the As
 
 ### Full questions
 
-Optional, Claude Code only. Untested with Codex.
+Optional. Works with Claude Code and Codex.
 
-cmux passes a sidebar only the first 240 characters of a reply, but the whole workspace description. A Claude Code Stop hook copies each reply into the description when Claude stops, so the sidebars can read the end of a long reply.
+cmux passes a sidebar only the first 240 characters of a reply, but the whole workspace description. A Stop hook copies each reply into the description when the agent stops, so the sidebars can read the end of a long reply.
 
 - A long reply that ends on a question shows orange, with no `Needs you:` marker.
 - Its card shows the question and the options under it.
 - The hook writes on every stop, whether or not the reply asks.
 - A reply over 4,600 characters keeps its first 600 and last 4,000.
-- The hook stamps the reply with the time Claude stopped. The sidebars read the description only while that stamp is no older than the workspace's last message. A description from an earlier turn, or one you set, is ignored.
+- The hook stamps the reply with the time the agent stopped. The sidebars read the description only while that stamp is no older than the workspace's last message. A description from an earlier turn, or one you set, is ignored.
 - A freshly stamped reply also wins when cmux misses the stop, keeping your prompt as the last message and the agent blue.
+
+With Codex, the same hook also shows approval prompts:
+
+- When Codex asks to run a command, the description becomes `` Needs you: approve `<command>` ``, stamped, so it shows as a question card.
+- The command shows on one line, cut at 200 characters. A tool with no command shows its name, such as `Needs you: approve apply_patch`.
+- The card goes once the approved tool runs. A denied tool never runs, so the next reply replaces the card.
+- Only Codex gets approval cards. Claude's own prompts already reach cmux as waiting.
 
 **1. Install the hook:**
 
@@ -180,9 +188,11 @@ cmux passes a sidebar only the first 240 characters of a reply, but the whole wo
 ./install.sh --hook
 ```
 
-It installs both sidebars and `~/.config/cmux/hooks/questions-stop.mjs`, then prints the settings entry below. It doesn't edit your settings.
+It installs both sidebars and `~/.config/cmux/hooks/questions-stop.mjs`, then prints the Claude Code settings entry below. It doesn't edit your settings.
 
-**2. Add this entry to `"hooks"` in `~/.claude/settings.json`:**
+**2. Add the hook to each agent you use.**
+
+For Claude Code, add this entry to `"hooks"` in `~/.claude/settings.json`:
 
 ```json
 "Stop": [
@@ -190,20 +200,42 @@ It installs both sidebars and `~/.config/cmux/hooks/questions-stop.mjs`, then pr
 ]
 ```
 
+For Codex, add these entries to `$CODEX_HOME/hooks.json` (`~/.codex/hooks.json` by default):
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "node ~/.config/cmux/hooks/questions-stop.mjs", "timeout": 10 }] }
+    ],
+    "PermissionRequest": [
+      { "hooks": [{ "type": "command", "command": "node ~/.config/cmux/hooks/questions-stop.mjs", "timeout": 10 }] }
+    ],
+    "PostToolUse": [
+      { "hooks": [{ "type": "command", "command": "node ~/.config/cmux/hooks/questions-stop.mjs", "timeout": 10 }] }
+    ]
+  }
+}
+```
+
+- Codex runs these alongside the hooks cmux adds with `-c`. They don't replace cmux's own.
+- The hook prints nothing, so Codex never reads an approve or deny from it. You still answer the prompt in the terminal.
+
 If a running session doesn't pick it up, restart that session.
 
-**3. Check:** in a cmux workspace, ask Claude for a long answer that ends on a question with options. When it stops, its card shows the question and the options. If no card shows:
+**3. Check:** in a cmux workspace, ask the agent for a long answer that ends on a question with options. When it stops, its card shows the question and the options. In Codex, also ask for a command that needs your approval. Its card shows the command until you approve it and it runs. If no card shows:
 
 - Check that iMessage mode is on, as in [Flag a question](#flag-a-question).
 - Run `/hooks` in Claude and look for the Stop entry.
-- Run `node --version` in that terminal. The hook needs Node on the PATH that Claude passes to hooks.
+- Run `node --version` in that terminal. The hook needs Node on the PATH that the agent passes to hooks.
 
 **The cost.** The hook replaces the workspace description on every stop.
 
-- Claude's next stop in a workspace overwrites a description you set there by hand.
-- The reply text shows wherever cmux shows workspace descriptions.
+- The agent's next stop in a workspace overwrites a description you set there by hand.
+- With Codex, a description you set by hand goes as soon as Codex runs a tool. The hook clears the description after each tool runs.
+- The reply text, and each command waiting for approval, shows wherever cmux shows workspace descriptions.
 
-**Remove it.** Delete the `Stop` entry from `~/.claude/settings.json`, then delete the hook file:
+**Remove it.** Delete the `Stop` entry from `~/.claude/settings.json` and the three entries from `$CODEX_HOME/hooks.json`, then delete the hook file:
 
 ```sh
 rm ~/.config/cmux/hooks/questions-stop.mjs

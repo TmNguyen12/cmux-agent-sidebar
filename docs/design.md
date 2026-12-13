@@ -1,7 +1,7 @@
 # cmux-agent-sidebar design
 
 createdAt: 2026-11-13 23:05 EST
-lastUpdated: 2026-12-03 13:25 EST
+lastUpdated: 2026-12-13 01:10 CST
 
 ## Intent
 
@@ -9,7 +9,7 @@ A cmux custom sidebar, used as the left pane in place of the workspace list,
 that shows where each coding agent (Claude Code, Codex) is running and whether
 it is running, waiting on you, or done. The sidebars add no hooks and no
 background scripts, so they add no new code to every agent turn. One opt-in
-Claude Code Stop hook is the exception ([Full replies](#full-replies)).
+hook for Claude Code and Codex is the exception ([Full replies](#full-replies)).
 
 ## Goals
 
@@ -33,8 +33,8 @@ Claude Code Stop hook is the exception ([Full replies](#full-replies)).
 ## Anti-goals
 
 - A sidebar that needs `~/.claude/settings.json` hooks, launchd jobs or a
-  helper script outside the sidebar files. The Stop hook is opt-in, and the
-  sidebars work without it.
+  helper script outside the sidebar files. The questions hook is opt-in, and
+  the sidebars work without it.
 - In-sidebar text fields or extra cmux commands for renaming. Renames use
   cmux's own tab rename.
 
@@ -279,12 +279,13 @@ the workspace description whole (checked up to 2,860 characters with
 newlines). The opt-in Stop hook, `hooks/questions-stop.mjs`, uses the
 description to carry the whole reply.
 
-- Claude Code gives a Stop hook `last_assistant_message`. The hook writes it
-  with `cmux workspace-action --action set-description` for
+- Claude Code and Codex give a Stop hook `last_assistant_message`. The hook
+  writes it with `cmux workspace-action --action set-description` for
   `CMUX_WORKSPACE_ID`, with no shell.
 - A reply over 4,600 characters keeps its first 600 and last 4,000. 4,000 is
   `QUESTION_TAIL_CHARS`, the most the question rules read.
-- The hook writes on every stop and never clears the description.
+- The hook writes on every stop. Only a Codex tool clears the description
+  ([Codex approvals](#codex-approvals)).
 - It exits 0 on every path, so bad input or a failed cmux call never shows
   a hook error in Claude.
 - The hook ends the description with a stamp line, `<!-- stop <epoch
@@ -308,6 +309,31 @@ description to carry the whole reply.
 - The costs: the hook overwrites a description you set by hand. A prompt sent
   within 3 seconds of the reply leaves the agent shown idle until it next
   stops.
+
+### Codex approvals
+
+cmux reports Codex as `working` while it waits for you to approve a command,
+so the sidebars can't tell it is waiting. The same hook carries the approval
+in the description.
+
+- The hook picks its action from a table keyed by `hook_event_name`: set the
+  description, clear it, or do nothing. An event not in the table does
+  nothing.
+- `PermissionRequest` sets ``Needs you: approve `<command>` ``, with the stop
+  stamp. The command comes from `tool_input.command`, a string or an argv
+  array, with whitespace collapsed and cut at 200 characters. Without one,
+  the card names `tool_name`.
+- The sidebars already read a freshly stamped description that starts with
+  `Needs you:` as a question, so they need no change.
+- `PostToolUse` runs `cmux workspace-action --action clear-description`. The
+  approved tool has run, so the card goes. A denied tool never runs, and the
+  next `Stop` overwrites the card.
+- The hook prints nothing. Codex reads hook stdout as an approval decision,
+  and empty means none.
+- Claude's own permission prompts already reach cmux as `needs_input`, so the
+  README's Claude entry has only `Stop`.
+- The cost: with Codex, every tool call clears the description, including one
+  you set by hand.
 
 ## Left to the builder
 
