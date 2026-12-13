@@ -26,6 +26,7 @@ process.exit(${cmuxExit});
 }
 
 const stop = (reply) => JSON.stringify({ hook_event_name: "Stop", last_assistant_message: reply });
+const approve = (tool_name, tool_input) => JSON.stringify({ hook_event_name: "PermissionRequest", tool_name, tool_input });
 const setDescription = (text) => [
   "workspace-action", "--action", "set-description", "--workspace", "ws-1", "--description", text + "\n<!-- stop T -->",
 ];
@@ -65,11 +66,61 @@ test("a reply over 4,600 characters keeps its first 600 and last 4,000", () => {
   }
 });
 
-test("the hook calls nothing outside cmux or without a reply", () => {
+test("a Codex approval request writes a stamped approve card and prints nothing", () => {
+  const s = sandbox();
+  try {
+    const r = s.run(approve("Bash", { command: "git push \n   origin main" }));
+    assert.equal(r.status, 0);
+    assert.equal(r.stdout, "");
+    assert.deepEqual(unstamped(s.calls()), [setDescription("Needs you: approve `git push origin main`")]);
+  } finally {
+    rmSync(s.root, { recursive: true, force: true });
+  }
+});
+
+test("an approve card joins an argv command and caps it at 200 characters", () => {
+  const s = sandbox();
+  try {
+    s.run(approve("exec_command", { command: ["rm", "-rf", "build"] }));
+    s.run(approve("Bash", { command: "a".repeat(199) + " b" }));
+    assert.deepEqual(unstamped(s.calls()), [
+      setDescription("Needs you: approve `rm -rf build`"),
+      setDescription("Needs you: approve `" + "a".repeat(199) + " …`"),
+    ]);
+  } finally {
+    rmSync(s.root, { recursive: true, force: true });
+  }
+});
+
+test("an approval without a command names the tool", () => {
+  const s = sandbox();
+  try {
+    s.run(approve("apply_patch", { patch: "*** Begin Patch" }));
+    assert.deepEqual(unstamped(s.calls()), [setDescription("Needs you: approve apply_patch")]);
+  } finally {
+    rmSync(s.root, { recursive: true, force: true });
+  }
+});
+
+test("a tool that ran clears the approve card from its workspace", () => {
+  const s = sandbox();
+  try {
+    assert.equal(s.run(JSON.stringify({ hook_event_name: "PostToolUse", tool_name: "Bash" })).status, 0);
+    assert.deepEqual(s.calls(), [["workspace-action", "--action", "clear-description", "--workspace", "ws-1"]]);
+  } finally {
+    rmSync(s.root, { recursive: true, force: true });
+  }
+});
+
+test("the hook calls nothing outside cmux, without a reply or on other events", () => {
   const s = sandbox();
   try {
     for (const [stdin, env] of [
       [stop("Should I push?"), {}],
+      [approve("Bash", { command: "git push" }), {}],
+      [JSON.stringify({ hook_event_name: "PostToolUse" }), {}],
+      [JSON.stringify({ hook_event_name: "UserPromptSubmit", last_assistant_message: "Should I push?" }), undefined],
+      [JSON.stringify({ hook_event_name: "toString" }), undefined],
       [stop("  \n "), undefined],
       [JSON.stringify({ hook_event_name: "Stop" }), undefined],
     ]) {
