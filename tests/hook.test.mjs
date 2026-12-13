@@ -15,6 +15,7 @@ function sandbox({ cmuxExit = 0 } = {}) {
   const log = join(root, "cmux.log");
   writeFileSync(join(bin, "cmux"), `#!${process.execPath}
 require("node:fs").appendFileSync(${JSON.stringify(log)}, JSON.stringify(process.argv.slice(2)) + "\\n");
+process.stdout.write("OK\\n");
 process.exit(${cmuxExit});
 `);
   chmodSync(join(bin, "cmux"), 0o755);
