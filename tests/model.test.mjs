@@ -596,6 +596,17 @@ test("a group owned by a workspace shows that workspace's shortcut", () => {
   assert.equal(group(r, "g:/r/b").shortcut, "⌘2");
 });
 
+test("a cmux workspace group's anchor gets no shortcut and later workspaces shift up", () => {
+  const r = rows([
+    ws("w1", { directory: "/r/a", index: 0, group: "g1" }),
+    ws("w2", { directory: "/r/b", index: 1, group: "g1" }),
+    ws("w3", { directory: "/r/c", index: 2 }),
+  ]);
+  assert.equal(group(r, "g:/r/a").shortcut, "");
+  assert.equal(group(r, "g:/r/b").shortcut, "⌘1");
+  assert.equal(group(r, "g:/r/c").shortcut, "⌘2");
+});
+
 test("a folder-only group shows the key of the workspace hosting its agents", () => {
   const r = rows([ws("w1", { directory: "/r/a", index: 0, agents: [agent("a1", "working", { directory: "/home" })] })]);
   assert.equal(group(r, "g:/home").shortcut, "⌘1");
