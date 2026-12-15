@@ -153,7 +153,25 @@ cmux right-sidebar set custom questions
 - A finished agent whose tab you haven't opened since gets a green card after the questions, with the last lines of its reply. Opening the tab clears it.
 - The header counts questions in orange and finished, unseen agents in green.
 - Without the [Full questions](#full-questions) hook, the question is a preview. cmux passes only the first 240 characters of a reply, so read the rest in the terminal.
-- cmux 0.65.2 shows no tab for a custom panel. After you click **Files** or another right-sidebar tab, run `cmux right-sidebar custom questions` to get back.
+- cmux 0.65.2 shows no tab for a custom panel. After you click **Files** or another right-sidebar tab, run `cmux right-sidebar set custom questions` to get back.
+
+Optional. To get back with `⌘⌥Q` or from the command palette, **add to `~/.config/cmux/cmux.json`,** then run `cmux reload-config`:
+
+```jsonc
+"actions": {
+  "show-questions": {
+    "type": "command",
+    "title": "Show Questions Panel",
+    "keywords": ["questions", "right sidebar"],
+    "palette": true,
+    "shortcut": "cmd+opt+q",
+    "target": "newTabInCurrentPane",
+    "command": "cmux right-sidebar set custom questions --no-focus; exit"
+  }
+}
+```
+
+The command runs in a new tab, which closes once it's done.
 
 Optional, Claude Code only. To answer several questions in one visit, **add to `~/.claude/CLAUDE.md`:**
 
