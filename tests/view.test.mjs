@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { loadSidebar, ws, agent } from "./harness.mjs";
 
-const SOURCE = readFileSync(fileURLToPath(new URL("../sidebars/agents.js", import.meta.url)), "utf8");
+const source = (file) => readFileSync(fileURLToPath(new URL("../sidebars/" + file, import.meta.url)), "utf8");
 const ALLOWED_VERBS = ["surface.focus", "workspace.select"];
 
 const sb = loadSidebar();
@@ -78,13 +78,16 @@ test("every tap only calls workspace.select and surface.focus", () => {
   assert.deepEqual([...methods].sort(), ALLOWED_VERBS);
 });
 
-test("the source names only allowed cmux verbs and no risky APIs", () => {
-  const verbs = [...SOURCE.matchAll(/cmux\(\s*["']([^"']+)["']/g)].map((m) => m[1]);
-  assert.ok(verbs.length > 0);
-  for (const v of verbs) assert.ok(ALLOWED_VERBS.includes(v), `unexpected cmux verb ${v}`);
-  assert.equal(SOURCE.match(/cmux\(/g).length, verbs.length, "cmux() called with a non-literal verb");
-  for (const api of ["openURL", "clipboard", "TextField", "fetch(", "log("]) {
-    assert.ok(!SOURCE.includes(api), `sidebar must not use ${api}`);
+test("each sidebar's source names only allowed cmux verbs and no risky APIs", () => {
+  for (const file of ["agents.js", "questions.js"]) {
+    const src = source(file);
+    const verbs = [...src.matchAll(/cmux\(\s*["']([^"']+)["']/g)].map((m) => m[1]);
+    assert.ok(verbs.length > 0);
+    for (const v of verbs) assert.ok(ALLOWED_VERBS.includes(v), `${file}: unexpected cmux verb ${v}`);
+    assert.equal(src.match(/cmux\(/g).length, verbs.length, `${file}: cmux() called with a non-literal verb`);
+    for (const api of ["openURL", "clipboard", "TextField", "fetch(", "log("]) {
+      assert.ok(!src.includes(api), `${file} must not use ${api}`);
+    }
   }
 });
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadSidebar, ws, agent } from "./harness.mjs";
+import { loadSidebar, ws, agent, preview, stamped, LONG_ASK } from "./harness.mjs";
 
 const EPOCH = 1000;
 const sb = loadSidebar();
@@ -596,6 +596,17 @@ test("a group owned by a workspace shows that workspace's shortcut", () => {
   assert.equal(group(r, "g:/r/b").shortcut, "⌘2");
 });
 
+test("a cmux workspace group's anchor gets no shortcut and later workspaces shift up", () => {
+  const r = rows([
+    ws("w1", { directory: "/r/a", index: 0, group: "g1" }),
+    ws("w2", { directory: "/r/b", index: 1, group: "g1" }),
+    ws("w3", { directory: "/r/c", index: 2 }),
+  ]);
+  assert.equal(group(r, "g:/r/a").shortcut, "");
+  assert.equal(group(r, "g:/r/b").shortcut, "⌘1");
+  assert.equal(group(r, "g:/r/c").shortcut, "⌘2");
+});
+
 test("a folder-only group shows the key of the workspace hosting its agents", () => {
   const r = rows([ws("w1", { directory: "/r/a", index: 0, agents: [agent("a1", "working", { directory: "/home" })] })]);
   assert.equal(group(r, "g:/home").shortcut, "⌘1");
@@ -753,6 +764,21 @@ test("a reply cut short by cmux shows as waiting only when it starts with the ma
   ]);
   assert.equal(group(r, "a:w1:a1").status, "needs_input");
   assert.equal(group(r, "a:w2:b1").status, "idle");
+});
+
+test("the Stop hook's stamped reply decides the dot while it is no older than the last message", () => {
+  const r = rows([
+    ws("w1", { directory: "/r/a", latestMessage: preview(LONG_ASK), latestAt: 1000, description: stamped(LONG_ASK, 1000), agents: [agent("a1", "idle")] }),
+    ws("w2", { directory: "/r/b", latestMessage: preview(LONG_ASK), latestAt: 1000, agents: [agent("b1", "idle")] }),
+    ws("w3", { directory: "/r/c", latestMessage: "Go with the first option.", latestAt: 1200, description: stamped(LONG_ASK, 1000), agents: [agent("c1", "working")] }),
+    ws("w4", { directory: "/r/d", latestMessage: "look at the drafts", latestAt: 1000, description: stamped(LONG_ASK, 1100), agents: [agent("d1", "working")] }),
+    ws("w5", { directory: "/r/e", latestMessage: "fix it", latestAt: 1000, description: stamped("Fixed.", 1100), agents: [agent("e1", "working")] }),
+  ]);
+  assert.equal(group(r, "a:w1:a1").status, "needs_input");
+  assert.equal(group(r, "a:w2:b1").status, "idle");
+  assert.equal(group(r, "a:w3:c1").status, "working");
+  assert.equal(group(r, "a:w4:d1").status, "needs_input");
+  assert.equal(group(r, "a:w5:e1").status, "idle");
 });
 
 test("an idle agent whose workspace's last message asks a question is waiting on you", () => {

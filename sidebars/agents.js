@@ -76,14 +76,37 @@ function asksQuestion(message) {
   return false;
 }
 
+const STOP_STAMP = /\n<!-- stop (\d+) -->$/;
+const STAMP_SLACK_SECONDS = 3;
+
+// The Stop hook stamps the reply it writes into the description. A stamp no
+// older than the workspace's last message means the agent replied last, even
+// when cmux kept an earlier message or still calls the agent working.
+function hookReply(w) {
+  const description = String(w.description ?? "");
+  const stamp = STOP_STAMP.exec(description);
+  if (!stamp || Number(stamp[1]) + STAMP_SLACK_SECONDS < (w.latestAt ?? 0)) return undefined;
+  return description.slice(0, stamp.index);
+}
+
+function lastReply(w) {
+  return hookReply(w) ?? w.latestMessage;
+}
+
 // cmux gives the last message per workspace, not per agent, so it is read as
 // the message of the workspace's most recently active agent. An older agent's
 // question is lost once another agent in that workspace speaks.
-function askingAgentId(w) {
+function latestAgent(w) {
   const agents = w.agents ?? [];
   if (agents.length === 0) return undefined;
-  const latest = agents.reduce((x, y) => ((y.lastActivityAt ?? 0) > (x.lastActivityAt ?? 0) ? y : x));
-  return latest.status === "idle" && asksQuestion(w.latestMessage) ? latest.id : undefined;
+  return agents.reduce((x, y) => ((y.lastActivityAt ?? 0) > (x.lastActivityAt ?? 0) ? y : x));
+}
+
+function askingAgentId(w) {
+  const latest = latestAgent(w);
+  if (!latest) return undefined;
+  const ended = hookReply(w) !== undefined || latest.status === "idle";
+  return ended && asksQuestion(lastReply(w)) ? latest.id : undefined;
 }
 
 const KIND_SYMBOLS = { claude: "✻", codex: "◆" };
@@ -175,10 +198,31 @@ function visible(agent, epoch) {
   return agent.status !== "ended" || epoch - (agent.lastActivityAt ?? 0) <= ENDED_VISIBLE_SECS;
 }
 
+// cmux numbers ⌘1…⌘9 over sidebar rows in workspace order, but a group's
+// anchor is drawn as the group header and gets no number. cmux 0.65.2's
+// data.groups() is always empty, so a group's anchor is its first member.
+function shortcutKeys(workspaces) {
+  const anchored = new Set();
+  const keys = new Map();
+  workspaces
+    .map((w, position) => ({ w, order: w.index ?? position }))
+    .sort((a, b) => a.order - b.order)
+    .forEach(({ w, order }) => {
+      if (w.group !== undefined && w.group !== null && !anchored.has(w.group)) {
+        anchored.add(w.group);
+        return;
+      }
+      const n = order - anchored.size;
+      keys.set(order, n < 9 ? "⌘" + (n + 1) : "");
+    });
+  return keys;
+}
+
 // Flat, keyed row list for one ForEach: a group row per worktree, repo or
 // folder, each followed by its agent rows, then its shell rows. Keys encode the
 // row kind, so a key's template never changes kind across live updates.
 function buildRows(workspaces, epoch) {
+  const keys = shortcutKeys(workspaces);
   // A workspace sitting in a checkout's subfolder reports the checkout's
   // branch, so it would look like a repo of its own. Fold it into the
   // outermost open checkout that holds it on the same branch. A worktree
@@ -245,6 +289,7 @@ function buildRows(workspaces, epoch) {
     const owns = wsDir === worktreeRoot(normPath(w.directory));
     const agents = (w.agents ?? []).filter((a) => visible(a, epoch));
     const asking = askingAgentId(w);
+    const ended = hookReply(w) !== undefined ? latestAgent(w)?.id : undefined;
     if (wsDir) {
       const home = ensure(wsDir, {
         key: "g:" + wsDir, path: wsDir,
@@ -264,7 +309,7 @@ function buildRows(workspaces, epoch) {
       const dir = worktreeRoot(normPath(a.directory)) ?? wsDir;
       const entry = {
         wsId: w.id, agent: a, title: agentTitle(a, tab, dir), order, tabIndex,
-        status: a.id === asking ? "needs_input" : a.status,
+        status: a.id === asking ? "needs_input" : a.id === ended && a.status === "working" ? "idle" : a.status,
         focused: w.selected === true && tab?.focused === true,
         // ⌃1…⌃9 pick a tab after ⌘N picks the workspace. The sidebar data has
         // no split panes, so this assumes the workspace has none. A lone tab
@@ -292,7 +337,7 @@ function buildRows(workspaces, epoch) {
   // workspace's folder to its focused tab, so groups in one workspace sort by
   // folder, and agents sort by tab, not by status.
   const byKey = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-  const wsKey = (order) => (order < 9 ? "⌘" + (order + 1) : "");
+  const wsKey = (order) => keys.get(order) ?? "";
   const ordered = [...groups.values()].sort((a, b) => a.order - b.order || byKey(a.key, b.key));
 
   // Checkouts of one repo sit under one repo row. A folder with no known
